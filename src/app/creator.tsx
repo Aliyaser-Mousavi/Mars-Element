@@ -8,13 +8,14 @@ import {
   Linking,
   Modal,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { ScreenContainer } from '../components';
-import { useTheme } from '../theme';
+import { AppTopBar, Card, ScreenContainer } from '@/components';
+import { useTheme } from '@/theme';
+import { ltrStyle } from '@/utils/rtl';
 
 interface ContactItem {
   id: string;
@@ -32,7 +33,7 @@ const CREATOR_CONTACTS: ContactItem[] = [
     value: 'aliyasermousavi@gmail.com',
     icon: 'mail-outline',
     url: 'mailto:aliyasermousavi@gmail.com',
-    color: '#D97706',
+    color: '#F59E0B',
   },
   {
     id: 'phone',
@@ -40,7 +41,7 @@ const CREATOR_CONTACTS: ContactItem[] = [
     value: '+93 782 899 827',
     icon: 'call-outline',
     url: 'tel:+93782899827',
-    color: '#059669',
+    color: '#35D6B0',
   },
   {
     id: 'whatsapp',
@@ -56,7 +57,7 @@ const CREATOR_CONTACTS: ContactItem[] = [
     value: 'Telegram Contact',
     icon: 'paper-plane-outline',
     url: 'https://t.me/+93782899827',
-    color: '#0088cc',
+    color: '#38BDF8',
   },
   {
     id: 'portfolio',
@@ -64,7 +65,7 @@ const CREATOR_CONTACTS: ContactItem[] = [
     value: 'aliyaser-mousavi-portfolio.onrender.com',
     icon: 'globe-outline',
     url: 'https://aliyaser-mousavi-portfolio.onrender.com/',
-    color: '#4689B8',
+    color: '#60A5FA',
   },
   {
     id: 'github',
@@ -72,7 +73,7 @@ const CREATOR_CONTACTS: ContactItem[] = [
     value: 'github.com/Aliyaser-Mousavi',
     icon: 'logo-github',
     url: 'https://github.com/Aliyaser-Mousavi',
-    color: '#374151',
+    color: '#CBD5E1',
   },
 ];
 
@@ -100,7 +101,10 @@ export default function CreatorScreen() {
       if (canOpen) {
         await Linking.openURL(url);
       } else {
-        Alert.alert('عدم امکان بازگشایی', `دستگاه قادر به باز کردن پیوند «${label}» نیست.`);
+        Alert.alert(
+          'عدم امکان بازگشایی',
+          `دستگاه قادر به باز کردن پیوند «${label}» نیست.`
+        );
       }
     } catch {
       Alert.alert('خطا در باز کردن لینک', 'متأسفانه پیوند مورد نظر باز نشد.');
@@ -116,355 +120,568 @@ export default function CreatorScreen() {
 
   return (
     <ScreenContainer scrollable>
-      {/* Top Header Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={[
-            styles.backBtn,
-            {
-              backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.lightGreen,
-              borderColor: theme.colors.border,
-            },
-          ]}
-          onPress={() => router.back()}
-          activeOpacity={0.7}
+      <AppTopBar
+        title="شناسنامه سازنده و پروژه"
+        subtitle="مشخصات توسعه‌دهنده و پروژه علمی Mars Element"
+        onBack={() => router.back()}
+        backLabel="بازگشت"
+      />
+
+      <View style={styles.contentStack}>
+        {/* 1. Hero Profile Card */}
+        <Card
+          variant="elevated"
+          padding="xl"
+          accentColor={theme.colors.accent}
+          accentPosition="top"
+          style={styles.profileCard}
         >
-          <Ionicons
-            name="arrow-forward-outline"
-            size={16}
-            color={theme.colors.forestGreen}
-          />
-          <Text style={[styles.backText, { color: theme.colors.forestGreen }]}>
-            بازگشت
-          </Text>
-        </TouchableOpacity>
-
-        <Text style={[styles.screenTitle, { color: theme.colors.primaryText }]}>
-          شناسنامه سازنده و پروژه
-        </Text>
-
-        <View style={{ width: 40 }} />
-      </View>
-
-      {/* 1. Hero Profile Card */}
-      <View
-        style={[
-          styles.profileCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        {/* Avatar with Zoom Hint Badge */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handlePhotoPress}
-          style={styles.avatarWrapper}
-          accessibilityLabel="مشاهده تصویر سازنده در اندازه بزرگ"
-        >
-          <Image
-            source={require('../../assets/ceator.jpg')}
-            style={[styles.avatarImage, { borderColor: theme.colors.scientificGreen }]}
-            resizeMode="cover"
-          />
-          <View
-            style={[
-              styles.zoomHintBadge,
-              { backgroundColor: theme.colors.forestGreen },
+          <Pressable
+            onPress={handlePhotoPress}
+            accessibilityRole="button"
+            accessibilityLabel="مشاهده تصویر سازنده در اندازه بزرگ"
+            style={({ pressed }) => [
+              styles.avatarWrapper,
+              pressed && { opacity: 0.88 },
             ]}
           >
-            <Ionicons name="scan-outline" size={13} color="#FFFFFF" />
-          </View>
-        </TouchableOpacity>
-
-        <Text style={[styles.creatorNameEn, { color: theme.colors.primaryText }]}>
-          Aliyaser Mousavi
-        </Text>
-        <Text style={[styles.creatorTitleEn, { color: theme.colors.secondaryText }]}>
-          App Designer & Developer
-        </Text>
-
-        {/* Persian Role Pill */}
-        <View
-          style={[
-            styles.roleBadge,
-            {
-              backgroundColor: theme.isDark
-                ? 'rgba(38, 125, 104, 0.2)'
-                : theme.colors.lightGreen,
-            },
-          ]}
-        >
-          <Ionicons name="code-slash" size={14} color={theme.colors.forestGreen} />
-          <Text style={[styles.roleBadgeText, { color: theme.colors.forestGreen }]}>
-            طراح و توسعه‌دهنده نرم‌افزار
-          </Text>
-        </View>
-
-        <Text style={[styles.bioText, { color: theme.colors.primaryText }]}>
-          توسعه‌دهنده متعهد نرم‌افزارهای مدرن آموزشی و علمی. برنامه Mars Element با هدف ارائه تجربه‌ای
-          بومی، کاملاً آفلاین، سریع و استاندارد برای دانش‌آموزان و پژوهشگران شیمی طراحی و پیاده‌سازی شده است.
-        </Text>
-      </View>
-
-      {/* 2. School Chemistry Project Attribution */}
-      <View
-        style={[
-          styles.sectionCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        <View style={[styles.sectionHeader, { borderBottomColor: theme.colors.border }]}>
-          <Ionicons name="school-outline" size={18} color={theme.colors.forestGreen} />
-          <Text style={[styles.sectionTitle, { color: theme.colors.primaryText }]}>
-            شناسنامه پروژه درسی و آموزشی
-          </Text>
-        </View>
-
-        <Text style={[styles.projectIntro, { color: theme.colors.secondaryText }]}>
-          پروژه علمی و نرم‌افزاری Mars Element به عنوان یک پروژه آموزشی و کاربردی در درس کیمیا طراحی و اجرا شده است:
-        </Text>
-
-        <View style={styles.metaGrid}>
-          <View
-            style={[
-              styles.metaRow,
-              {
-                backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.metaLabel, { color: theme.colors.secondaryText }]}>
-              مکتب (مدرسه):
-            </Text>
-            <Text style={[styles.metaValue, { color: theme.colors.primaryText }]}>
-              سیدمحمدقناد
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.metaRow,
-              {
-                backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.metaLabel, { color: theme.colors.secondaryText }]}>
-              مضمون درسی:
-            </Text>
-            <Text style={[styles.metaValue, { color: theme.colors.primaryText }]}>
-              کیمیا
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.metaRow,
-              {
-                backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.metaLabel, { color: theme.colors.secondaryText }]}>
-              استاد راهنما:
-            </Text>
-            <Text style={[styles.metaValue, { color: theme.colors.primaryText }]}>
-              مهدوی
-            </Text>
-          </View>
-
-          <View
-            style={[
-              styles.metaRow,
-              {
-                backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <Text style={[styles.metaLabel, { color: theme.colors.secondaryText }]}>
-              نام نرم‌افزار:
-            </Text>
-            <Text style={[styles.metaValue, styles.monoText, { color: theme.colors.scientificGreen }]}>
-              Mars Element
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      {/* 3. Official Supporter: Mars Coders (Clearly Distinguished) */}
-      <View
-        style={[
-          styles.supporterCard,
-          {
-            backgroundColor: theme.isDark ? 'rgba(217, 119, 6, 0.12)' : '#FFFDF5',
-            borderColor: theme.isDark ? 'rgba(217, 119, 6, 0.35)' : '#FDE68A',
-          },
-        ]}
-      >
-        <View style={styles.supporterHeader}>
-          <View style={styles.supporterBadge}>
-            <Ionicons name="shield-checkmark" size={14} color="#D97706" />
-            <Text style={styles.supporterBadgeText}>حامی رسمی و فنی پروژه</Text>
-          </View>
-          <Text style={[styles.supporterOrgName, { color: theme.isDark ? '#FDE68A' : '#92400E' }]}>
-            Mars Coders
-          </Text>
-        </View>
-
-        <Text style={[styles.supporterDesc, { color: theme.isDark ? '#FEF3C7' : '#78350F' }]}>
-          مجموعه Mars Coders به عنوان حامی رسمی و فنی این پروژه، در مسیر استانداردسازی معماری نرم‌افزار و نشر دانش فنی همراه ما بوده است.
-        </Text>
-
-        <View style={styles.supporterActions}>
-          <TouchableOpacity
-            style={styles.supporterBtnPrimary}
-            activeOpacity={0.8}
-            onPress={() => handleOpenLink('https://www.marscoders.tech/', 'وب‌سایت Mars Coders')}
-          >
-            <Ionicons name="globe-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.supporterBtnTextPrimary}>مشاهده وب‌سایت Mars Coders</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.supporterBtnSecondary,
-              {
-                backgroundColor: theme.isDark
-                  ? 'rgba(38, 125, 104, 0.2)'
-                  : theme.colors.lightGreen,
-              },
-            ]}
-            activeOpacity={0.8}
-            onPress={() => handleOpenLink('mailto:info@marscoders.tech', 'ایمیل Mars Coders')}
-          >
-            <Ionicons name="mail-outline" size={16} color={theme.colors.forestGreen} />
-            <Text style={[styles.supporterBtnTextSecondary, { color: theme.colors.forestGreen }]}>
-              info@marscoders.tech
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* 4. Creator Direct Contact Cards */}
-      <View
-        style={[
-          styles.sectionCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        <View style={[styles.sectionHeader, { borderBottomColor: theme.colors.border }]}>
-          <Ionicons name="chatbubbles-outline" size={18} color={theme.colors.forestGreen} />
-          <Text style={[styles.sectionTitle, { color: theme.colors.primaryText }]}>
-            راه‌های ارتباطی مستقیم با سازنده
-          </Text>
-        </View>
-
-        <View style={styles.contactList}>
-          {CREATOR_CONTACTS.map((item) => (
-            <TouchableOpacity
-              key={item.id}
+            <Image
+              source={require('../../assets/ceator.jpg')}
               style={[
-                styles.contactCard,
-                {
-                  backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                  borderColor: theme.colors.border,
-                },
+                styles.avatarImage,
+                { borderColor: theme.colors.accent },
               ]}
-              activeOpacity={0.7}
-              onPress={() => handleOpenLink(item.url, item.titleFa)}
-            >
-              <View style={[styles.contactIconBox, { backgroundColor: `${item.color}15` }]}>
-                <Ionicons name={item.icon} size={20} color={item.color} />
-              </View>
-
-              <View style={styles.contactInfo}>
-                <Text style={[styles.contactTitle, { color: theme.colors.primaryText }]}>
-                  {item.titleFa}
-                </Text>
-                <Text
-                  style={[styles.contactValue, { color: theme.colors.secondaryText }]}
-                  numberOfLines={1}
-                >
-                  {item.value}
-                </Text>
-              </View>
-
-              <Ionicons name="open-outline" size={16} color={theme.colors.secondaryText} />
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
-      {/* 5. Technology Stack Badges */}
-      <View
-        style={[
-          styles.sectionCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        <View style={[styles.sectionHeader, { borderBottomColor: theme.colors.border }]}>
-          <Ionicons name="hardware-chip-outline" size={18} color={theme.colors.forestGreen} />
-          <Text style={[styles.sectionTitle, { color: theme.colors.primaryText }]}>
-            فناوری‌ها و استانداردهای توسعه
-          </Text>
-        </View>
-
-        <View style={styles.badgesWrap}>
-          {TECH_BADGES.map((badge, idx) => (
+              resizeMode="cover"
+            />
             <View
-              key={idx}
               style={[
-                styles.techBadge,
+                styles.zoomHintBadge,
                 {
-                  backgroundColor: theme.isDark
-                    ? 'rgba(255, 255, 255, 0.06)'
-                    : '#F1F5F9',
-                  borderColor: theme.colors.border,
+                  backgroundColor: theme.colors.accent,
+                  borderColor: theme.colors.surface,
                 },
               ]}
             >
-              <Text style={[styles.techBadgeText, { color: theme.colors.primaryText }]}>
-                {badge}
+              <Ionicons
+                name="scan-outline"
+                size={13}
+                color={theme.colors.inverseText}
+              />
+            </View>
+          </Pressable>
+
+          <Text
+            style={[
+              styles.creatorNameEn,
+              ltrStyle,
+              {
+                color: theme.colors.primaryText,
+                fontFamily: theme.fontFamily.latinScientific,
+              },
+            ]}
+          >
+            Aliyaser Mousavi
+          </Text>
+          <Text
+            style={[
+              theme.typography.bodySmall,
+              ltrStyle,
+              {
+                color: theme.colors.secondaryText,
+                fontFamily: theme.fontFamily.latinMono,
+              },
+            ]}
+          >
+            App Designer & Developer
+          </Text>
+
+          <View
+            style={[
+              styles.roleBadge,
+              {
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accentBorder,
+              },
+            ]}
+          >
+            <Ionicons
+              name="code-slash"
+              size={14}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.caption,
+                {
+                  color: theme.colors.accent,
+                  fontFamily: theme.fontFamily.persianBold,
+                },
+              ]}
+            >
+              طراح و توسعه‌دهنده نرم‌افزار
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              styles.bioText,
+              theme.typography.bodyMedium,
+              { color: theme.colors.primaryText },
+            ]}
+          >
+            توسعه‌دهنده متعهد نرم‌افزارهای مدرن آموزشی و علمی. برنامه Mars Element
+            با هدف ارائه تجربه‌ای بومی، کاملاً آفلاین، سریع و استاندارد برای
+            دانش‌آموزان و پژوهشگران شیمی طراحی و پیاده‌سازی شده است.
+          </Text>
+        </Card>
+
+        {/* 2. School Chemistry Project Attribution */}
+        <Card variant="outlined" padding="lg" style={styles.sectionCard}>
+          <View
+            style={[
+              styles.sectionHeader,
+              { borderBottomColor: theme.colors.borderSubtle },
+            ]}
+          >
+            <Ionicons
+              name="school-outline"
+              size={18}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.sectionHeading,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              شناسنامه پروژه درسی و آموزشی
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              theme.typography.bodySmall,
+              { color: theme.colors.secondaryText, textAlign: 'right' },
+            ]}
+          >
+            پروژه علمی و نرم‌افزاری Mars Element به عنوان یک پروژه آموزشی و
+            کاربردی در درس کیمیا طراحی و اجرا شده است:
+          </Text>
+
+          <View style={styles.metaGrid}>
+            <View
+              style={[
+                styles.metaRow,
+                {
+                  backgroundColor: theme.colors.surfaceSubtle,
+                  borderColor: theme.colors.borderSubtle,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  { color: theme.colors.secondaryText },
+                ]}
+              >
+                مکتب (مدرسه):
+              </Text>
+              <Text
+                style={[
+                  theme.typography.titleMedium,
+                  { color: theme.colors.primaryText },
+                ]}
+              >
+                سیدمحمدقناد
               </Text>
             </View>
-          ))}
+
+            <View
+              style={[
+                styles.metaRow,
+                {
+                  backgroundColor: theme.colors.surfaceSubtle,
+                  borderColor: theme.colors.borderSubtle,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  { color: theme.colors.secondaryText },
+                ]}
+              >
+                مضمون درسی:
+              </Text>
+              <Text
+                style={[
+                  theme.typography.titleMedium,
+                  { color: theme.colors.primaryText },
+                ]}
+              >
+                کیمیا
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.metaRow,
+                {
+                  backgroundColor: theme.colors.surfaceSubtle,
+                  borderColor: theme.colors.borderSubtle,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  { color: theme.colors.secondaryText },
+                ]}
+              >
+                استاد راهنما:
+              </Text>
+              <Text
+                style={[
+                  theme.typography.titleMedium,
+                  { color: theme.colors.primaryText },
+                ]}
+              >
+                مهدوی
+              </Text>
+            </View>
+
+            <View
+              style={[
+                styles.metaRow,
+                {
+                  backgroundColor: theme.colors.surfaceSubtle,
+                  borderColor: theme.colors.borderSubtle,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  { color: theme.colors.secondaryText },
+                ]}
+              >
+                نام نرم‌افزار:
+              </Text>
+              <Text
+                style={[
+                  theme.typography.titleMedium,
+                  ltrStyle,
+                  {
+                    color: theme.colors.accent,
+                    fontFamily: theme.fontFamily.latinScientific,
+                  },
+                ]}
+              >
+                Mars Element
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {/* 3. Official Supporter: Mars Coders */}
+        <Card
+          variant="elevated"
+          padding="lg"
+          style={[
+            styles.supporterCard,
+            {
+              backgroundColor: theme.colors.semantic.warningSoft,
+              borderColor: `${theme.colors.semantic.warning}55`,
+            },
+          ]}
+        >
+          <View style={styles.supporterHeader}>
+            <View
+              style={[
+                styles.supporterBadge,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              <Ionicons
+                name="shield-checkmark"
+                size={14}
+                color={theme.colors.semantic.warning}
+              />
+              <Text
+                style={[
+                  theme.typography.caption,
+                  {
+                    color: theme.colors.semantic.warning,
+                    fontFamily: theme.fontFamily.persianBold,
+                  },
+                ]}
+              >
+                حامی رسمی و فنی پروژه
+              </Text>
+            </View>
+            <Text
+              style={[
+                styles.supporterOrgName,
+                ltrStyle,
+                {
+                  color: theme.colors.primaryText,
+                  fontFamily: theme.fontFamily.latinScientific,
+                },
+              ]}
+            >
+              Mars Coders
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              theme.typography.bodySmall,
+              { color: theme.colors.primaryText, textAlign: 'right' },
+            ]}
+          >
+            مجموعه Mars Coders به عنوان حامی رسمی و فنی این پروژه، در مسیر
+            استانداردسازی معماری نرم‌افزار و نشر دانش فنی همراه ما بوده است.
+          </Text>
+
+          <View style={styles.supporterActions}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.supporterBtnPrimary,
+                { backgroundColor: theme.colors.semantic.warning },
+                pressed && { opacity: 0.85 },
+              ]}
+              onPress={() =>
+                handleOpenLink(
+                  'https://www.marscoders.tech/',
+                  'وب‌سایت Mars Coders'
+                )
+              }
+            >
+              <Ionicons
+                name="globe-outline"
+                size={16}
+                color={theme.colors.inverseText}
+              />
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  {
+                    color: theme.colors.inverseText,
+                    fontFamily: theme.fontFamily.persianBold,
+                  },
+                ]}
+              >
+                مشاهده وب‌سایت Mars Coders
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.supporterBtnSecondary,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.borderStrong,
+                },
+                pressed && { opacity: 0.82 },
+              ]}
+              onPress={() =>
+                handleOpenLink(
+                  'mailto:info@marscoders.tech',
+                  'ایمیل Mars Coders'
+                )
+              }
+            >
+              <Ionicons
+                name="mail-outline"
+                size={16}
+                color={theme.colors.accent}
+              />
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  ltrStyle,
+                  {
+                    color: theme.colors.accent,
+                    fontFamily: theme.fontFamily.latinMono,
+                  },
+                ]}
+              >
+                info@marscoders.tech
+              </Text>
+            </Pressable>
+          </View>
+        </Card>
+
+        {/* 4. Creator Direct Contact Cards */}
+        <Card variant="outlined" padding="lg" style={styles.sectionCard}>
+          <View
+            style={[
+              styles.sectionHeader,
+              { borderBottomColor: theme.colors.borderSubtle },
+            ]}
+          >
+            <Ionicons
+              name="chatbubbles-outline"
+              size={18}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.sectionHeading,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              راه‌های ارتباطی مستقیم با سازنده
+            </Text>
+          </View>
+
+          <View style={styles.contactList}>
+            {CREATOR_CONTACTS.map((item) => (
+              <Pressable
+                key={item.id}
+                style={({ pressed }) => [
+                  styles.contactCard,
+                  {
+                    backgroundColor: theme.colors.surfaceSubtle,
+                    borderColor: theme.colors.borderSubtle,
+                  },
+                  pressed && { opacity: 0.82 },
+                ]}
+                onPress={() => handleOpenLink(item.url, item.titleFa)}
+              >
+                <View
+                  style={[
+                    styles.contactIconBox,
+                    { backgroundColor: `${item.color}1F` },
+                  ]}
+                >
+                  <Ionicons name={item.icon} size={20} color={item.color} />
+                </View>
+
+                <View style={styles.contactInfo}>
+                  <Text
+                    style={[
+                      theme.typography.titleMedium,
+                      { color: theme.colors.primaryText },
+                    ]}
+                  >
+                    {item.titleFa}
+                  </Text>
+                  <Text
+                    style={[
+                      theme.typography.caption,
+                      ltrStyle,
+                      {
+                        color: theme.colors.secondaryText,
+                        fontFamily: theme.fontFamily.latinMono,
+                        textAlign: 'right',
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {item.value}
+                  </Text>
+                </View>
+
+                <Ionicons
+                  name="open-outline"
+                  size={16}
+                  color={theme.colors.mutedText}
+                />
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+
+        {/* 5. Technology Stack Badges */}
+        <Card variant="outlined" padding="lg" style={styles.sectionCard}>
+          <View
+            style={[
+              styles.sectionHeader,
+              { borderBottomColor: theme.colors.borderSubtle },
+            ]}
+          >
+            <Ionicons
+              name="hardware-chip-outline"
+              size={18}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.sectionHeading,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              فناوری‌ها و استانداردهای توسعه
+            </Text>
+          </View>
+
+          <View style={styles.badgesWrap}>
+            {TECH_BADGES.map((badge) => (
+              <View
+                key={badge}
+                style={[
+                  styles.techBadge,
+                  {
+                    backgroundColor: theme.colors.surfaceSubtle,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    ltrStyle,
+                    {
+                      color: theme.colors.primaryText,
+                      fontFamily: theme.fontFamily.latinMono,
+                    },
+                  ]}
+                >
+                  {badge}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+
+        {/* 6. Footer Branding */}
+        <View style={styles.footerBox}>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.footerLogo}
+            resizeMode="contain"
+          />
+          <Text
+            style={[
+              styles.footerBrand,
+              ltrStyle,
+              {
+                color: theme.colors.accent,
+                fontFamily: theme.fontFamily.latinScientific,
+              },
+            ]}
+          >
+            Mars Element
+          </Text>
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.secondaryText, textAlign: 'center' },
+            ]}
+          >
+            طراحی و توسعه توسط Aliyaser Mousavi • حامی رسمی Mars Coders
+          </Text>
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.mutedText, textAlign: 'center' },
+            ]}
+          >
+            نسخه ۱.۰.۰ • کاملاً آفلاین و ایمن
+          </Text>
         </View>
       </View>
-
-      {/* 6. Footer Branding */}
-      <View style={styles.footerBox}>
-        <Image
-          source={require('../../assets/logo.png')}
-          style={styles.footerLogo}
-          resizeMode="contain"
-        />
-        <Text style={[styles.footerBrand, { color: theme.colors.forestGreen }]}>
-          Mars Element
-        </Text>
-        <Text style={[styles.footerCopy, { color: theme.colors.secondaryText }]}>
-          طراحی و توسعه توسط Aliyaser Mousavi • حامی رسمی Mars Coders
-        </Text>
-        <Text style={[styles.footerVersion, { color: theme.colors.secondaryText }]}>
-          نسخه ۱.۰.۰ • کاملاً آفلاین و ایمن
-        </Text>
-      </View>
-
-      <View style={{ height: 40 }} />
 
       {/* Fullscreen Photo Modal */}
       <Modal
@@ -473,14 +690,30 @@ export default function CreatorScreen() {
         animationType="fade"
         onRequestClose={() => setPhotoModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <TouchableOpacity
-            style={styles.modalCloseBtn}
+        <View
+          style={[
+            styles.modalBackdrop,
+            { backgroundColor: theme.colors.surfaceOverlay },
+          ]}
+        >
+          <Pressable
+            style={[
+              styles.modalCloseBtn,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.borderStrong,
+              },
+            ]}
             onPress={() => setPhotoModalVisible(false)}
+            accessibilityRole="button"
             accessibilityLabel="بستن تصویر"
           >
-            <Ionicons name="close" size={26} color="#FFFFFF" />
-          </TouchableOpacity>
+            <Ionicons
+              name="close"
+              size={22}
+              color={theme.colors.primaryText}
+            />
+          </Pressable>
 
           <View style={styles.modalImageContainer}>
             <Image
@@ -488,7 +721,18 @@ export default function CreatorScreen() {
               style={styles.fullscreenImage}
               resizeMode="contain"
             />
-            <Text style={styles.modalCaption}>Aliyaser Mousavi — App Designer & Developer</Text>
+            <Text
+              style={[
+                theme.typography.bodySmall,
+                ltrStyle,
+                {
+                  color: theme.colors.primaryText,
+                  fontFamily: theme.fontFamily.latinScientific,
+                },
+              ]}
+            >
+              Aliyaser Mousavi — App Designer & Developer
+            </Text>
           </View>
         </View>
       </Modal>
@@ -497,212 +741,119 @@ export default function CreatorScreen() {
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  backText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  screenTitle: {
-    fontSize: 14.5,
-    fontFamily: 'Vazirmatn-Bold',
+  contentStack: {
+    gap: 14,
+    paddingBottom: 40,
   },
   profileCard: {
-    borderRadius: 16,
-    padding: 20,
     alignItems: 'center',
-    borderWidth: 1,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
+    gap: 8,
   },
   avatarWrapper: {
     position: 'relative',
-    marginBottom: 12,
+    marginBottom: 4,
   },
   avatarImage: {
     width: 108,
     height: 108,
     borderRadius: 54,
-    borderWidth: 3,
+    borderWidth: 2.5,
   },
   zoomHintBadge: {
     position: 'absolute',
     bottom: 2,
-    right: 2,
+    end: 2,
     width: 26,
     height: 26,
     borderRadius: 13,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
   },
   creatorNameEn: {
-    fontSize: 20,
-    fontFamily: 'System',
-    fontWeight: 'bold',
-  },
-  creatorTitleEn: {
-    fontSize: 13,
-    fontFamily: 'System',
-    marginTop: 2,
-    marginBottom: 8,
+    fontSize: 21,
+    fontWeight: '700',
   },
   roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  roleBadgeText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginTop: 4,
   },
   bioText: {
-    fontSize: 12,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 21,
     textAlign: 'center',
+    marginTop: 6,
   },
   sectionCard: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
+    gap: 12,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 10,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    paddingBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  projectIntro: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 18,
-    marginBottom: 10,
   },
   metaGrid: {
     gap: 8,
   },
   metaRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 8,
+    paddingVertical: 10,
+    borderRadius: 12,
     borderWidth: 1,
   },
-  metaLabel: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-  },
-  metaValue: {
-    fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  monoText: {
-    fontFamily: 'System',
-    fontWeight: 'bold',
-  },
   supporterCard: {
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1.5,
-    marginBottom: 12,
+    gap: 12,
   },
   supporterHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   supporterBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  supporterBadgeText: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Bold',
-    color: '#92400E',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
   },
   supporterOrgName: {
-    fontSize: 16,
-    fontFamily: 'System',
-    fontWeight: 'bold',
-  },
-  supporterDesc: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 19,
-    marginBottom: 12,
+    fontSize: 17,
+    fontWeight: '700',
   },
   supporterActions: {
     gap: 8,
+    marginTop: 4,
   },
   supporterBtnPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#D97706',
+    gap: 8,
     paddingVertical: 11,
-    borderRadius: 8,
-  },
-  supporterBtnTextPrimary: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontFamily: 'Vazirmatn-Bold',
+    paddingHorizontal: 14,
+    borderRadius: 12,
   },
   supporterBtnSecondary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
     paddingVertical: 10,
-    borderRadius: 8,
-  },
-  supporterBtnTextSecondary: {
-    fontSize: 12,
-    fontFamily: 'System',
-    fontWeight: '600',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   contactList: {
     gap: 8,
@@ -710,87 +861,61 @@ const styles = StyleSheet.create({
   contactCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 10,
-    padding: 10,
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
-    gap: 10,
   },
   contactIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   contactInfo: {
     flex: 1,
-  },
-  contactTitle: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  contactValue: {
-    fontSize: 11,
-    fontFamily: 'System',
-    marginTop: 1,
-    textAlign: 'left',
+    gap: 2,
   },
   badgesWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 8,
   },
   techBadge: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: 9,
     borderWidth: 1,
-  },
-  techBadgeText: {
-    fontSize: 10.5,
-    fontFamily: 'System',
-    fontWeight: '600',
   },
   footerBox: {
     alignItems: 'center',
-    paddingVertical: 16,
+    gap: 4,
+    paddingTop: 12,
   },
   footerLogo: {
-    width: 140,
+    width: 44,
     height: 44,
     marginBottom: 4,
   },
   footerBrand: {
-    fontSize: 13,
-    fontFamily: 'System',
-    fontWeight: 'bold',
-  },
-  footerCopy: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Medium',
-    marginTop: 4,
-    textAlign: 'center',
-  },
-  footerVersion: {
-    fontSize: 10,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 2,
+    fontSize: 16,
+    fontWeight: '700',
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.94)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 16,
+    padding: 20,
   },
   modalCloseBtn: {
     position: 'absolute',
-    top: 44,
-    right: 20,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    top: 48,
+    end: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -798,17 +923,11 @@ const styles = StyleSheet.create({
   modalImageContainer: {
     width: '100%',
     alignItems: 'center',
+    gap: 14,
   },
   fullscreenImage: {
-    width: '90%',
-    height: 380,
-    borderRadius: 16,
-  },
-  modalCaption: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontFamily: 'System',
-    marginTop: 16,
-    textAlign: 'center',
+    width: '92%',
+    height: 360,
+    borderRadius: 18,
   },
 });

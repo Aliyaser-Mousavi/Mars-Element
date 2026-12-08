@@ -1,76 +1,73 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/theme';
-import { getElementOfTheDay } from '@/services/dailyElementService';
 import { CATEGORY_COLOR_MAP } from '@/constants/colors';
 import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
-import { toPersianDigits } from '@/utils/rtl';
+import { getElementOfTheDay } from '@/services/dailyElementService';
+import { useTheme } from '@/theme';
 
 export const ElementOfTheDayCard: React.FC = () => {
   const router = useRouter();
   const theme = useTheme();
   const { element, funFact } = getElementOfTheDay();
   const categoryColor =
-    CATEGORY_COLOR_MAP[element.classification.category] || theme.colors.scientificGreen;
+    CATEGORY_COLOR_MAP[element.classification.category] || theme.colors.accent;
   const categoryMeta = ELEMENT_CATEGORIES[element.classification.category];
 
   return (
-    <TouchableOpacity
-      style={[
+    <Pressable
+      style={({ pressed }) => [
         styles.container,
         {
-          backgroundColor: theme.colors.card,
+          backgroundColor: pressed ? theme.colors.surfaceElevated : theme.colors.card,
           borderColor: theme.colors.cardBorder,
           borderStartColor: categoryColor,
-          borderStartWidth: 3.5,
-          borderRadius: theme.borderRadius.md,
+          borderStartWidth: 3,
+          borderRadius: theme.layout.cardBorderRadius,
         },
+        pressed && { transform: [{ scale: theme.interactive.pressedScale }] },
       ]}
-      activeOpacity={theme.interactive.activeOpacity}
-      onPress={() => router.push(`/element/${element.identity.atomicNumber}` as any)}
+      onPress={() =>
+        router.push({
+          pathname: '/element/[id]',
+          params: { id: String(element.identity.atomicNumber) },
+        })
+      }
       accessibilityRole="button"
       accessibilityLabel={`عنصر منتخب امروز، ${element.identity.nameFa}، ${funFact}`}
     >
-      {/* Mini Element Symbol Tile */}
       <View
         style={[
           styles.miniTile,
           {
-            borderColor: `${categoryColor}80`,
-            backgroundColor: `${categoryColor}14`,
+            borderColor: `${categoryColor}75`,
+            backgroundColor: `${categoryColor}1A`,
             borderRadius: theme.borderRadius.sm,
           },
         ]}
       >
         <Text
           style={[
+            theme.typography.atomicNumber,
             styles.tileNumber,
-            {
-              color: theme.colors.secondaryText,
-              fontFamily: theme.fontFamily.latinScientific,
-            },
+            { color: theme.colors.secondaryText },
           ]}
         >
           {element.identity.atomicNumber}
         </Text>
         <Text
           style={[
+            theme.typography.elementSymbol,
             styles.tileSymbol,
-            {
-              color: theme.colors.primaryText,
-              fontFamily: theme.fontFamily.latinScientific,
-            },
+            { color: theme.colors.primaryText },
           ]}
         >
           {element.identity.symbol}
         </Text>
       </View>
 
-      {/* Main Info Column */}
       <View style={styles.infoCol}>
-        {/* Header line: Badge + Category */}
         <View style={styles.badgeLine}>
           <View style={styles.headerTag}>
             <Ionicons name="sparkles" size={11} color={theme.colors.goldenAccent} />
@@ -78,7 +75,7 @@ export const ElementOfTheDayCard: React.FC = () => {
               style={[
                 styles.headerTagText,
                 {
-                  color: theme.isDark ? theme.colors.goldenAccent : '#92400E',
+                  color: theme.colors.goldenAccent,
                   fontFamily: theme.fontFamily.persianBold,
                 },
               ]}
@@ -91,8 +88,8 @@ export const ElementOfTheDayCard: React.FC = () => {
             style={[
               styles.categoryTag,
               {
-                backgroundColor: `${categoryColor}1A`,
-                borderColor: `${categoryColor}40`,
+                backgroundColor: `${categoryColor}1C`,
+                borderColor: `${categoryColor}45`,
               },
             ]}
           >
@@ -111,7 +108,6 @@ export const ElementOfTheDayCard: React.FC = () => {
           </View>
         </View>
 
-        {/* Name and English Title */}
         <View style={styles.nameRow}>
           <Text
             style={[
@@ -128,16 +124,15 @@ export const ElementOfTheDayCard: React.FC = () => {
             style={[
               styles.nameEn,
               {
-                color: theme.colors.secondaryText,
+                color: theme.colors.mutedText,
                 fontFamily: theme.fontFamily.latinScientific,
               },
             ]}
           >
-            ({element.identity.nameEn})
+            {element.identity.nameEn}
           </Text>
         </View>
 
-        {/* Fun Fact preview */}
         <Text
           style={[
             styles.funFactText,
@@ -152,22 +147,22 @@ export const ElementOfTheDayCard: React.FC = () => {
         </Text>
       </View>
 
-      {/* Trailing chevron in Persian direction (chevron-back is to the left) */}
       <View
         style={[
           styles.chevronWrapper,
           {
-            backgroundColor: theme.isDark ? theme.colors.surfaceElevated : theme.colors.lightGreen,
+            backgroundColor: theme.colors.accentSoft,
+            borderColor: theme.colors.accentBorder,
           },
         ]}
       >
         <Ionicons
           name="chevron-back"
-          size={16}
-          color={theme.colors.scientificGreen}
+          size={theme.iconSize.sm}
+          color={theme.colors.accent}
         />
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
@@ -180,37 +175,30 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginVertical: 4,
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
     gap: 10,
   },
   miniTile: {
-    width: 44,
-    height: 50,
-    borderWidth: 1.2,
+    width: 46,
+    height: 52,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 3,
-    paddingHorizontal: 2,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   tileNumber: {
-    fontSize: 9,
-    fontWeight: '600',
+    fontSize: 9.5,
+    lineHeight: 12,
     alignSelf: 'flex-start',
-    marginStart: 3,
   },
   tileSymbol: {
     fontSize: 19,
-    fontWeight: '700',
     lineHeight: 22,
   },
   infoCol: {
     flex: 1,
     justifyContent: 'center',
-    gap: 2,
+    gap: 3,
   },
   badgeLine: {
     flexDirection: 'row',
@@ -221,7 +209,7 @@ const styles = StyleSheet.create({
   headerTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   headerTagText: {
     fontSize: 10,
@@ -230,8 +218,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
     borderRadius: 10,
     borderWidth: 0.8,
   },
@@ -246,23 +234,24 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 5,
+    gap: 6,
   },
   nameFa: {
-    fontSize: 13.5,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
   },
   nameEn: {
-    fontSize: 10.5,
+    fontSize: 11,
   },
   funFactText: {
-    fontSize: 10.5,
-    lineHeight: 15,
+    fontSize: 11,
+    lineHeight: 16,
   },
   chevronWrapper: {
     width: 28,
     height: 28,
     borderRadius: 14,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

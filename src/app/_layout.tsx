@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import {
   useFonts,
   Vazirmatn_400Regular,
@@ -9,8 +10,9 @@ import {
   Vazirmatn_600SemiBold,
   Vazirmatn_700Bold,
 } from '@expo-google-fonts/vazirmatn';
-import { ensureRTL } from '@/utils/rtl';
+import { DARK_THEME } from '@/constants';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
+import { ensureRTL } from '@/utils/rtl';
 
 // Ensure splash screen remains visible until resources are loaded
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -21,11 +23,17 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 ensureRTL();
 
 function AppNavigator() {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(DARK_THEME.background).catch(() => {
+      /* Ignore on unsupported platforms */
+    });
+  }, []);
 
   return (
     <>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerShown: false,

@@ -1,14 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { QuizQuestion } from '../../services/quizGeneratorService';
-import { useTheme } from '../../theme';
-import { toPersianDigits } from '../../utils/rtl';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Card } from '@/components';
+import { QuizQuestion } from '@/services/quizGeneratorService';
+import { useTheme } from '@/theme';
+import { ltrStyle, toPersianDigits } from '@/utils/rtl';
 
 interface QuizCardProps {
   question: QuizQuestion;
@@ -35,40 +31,52 @@ export const QuizCard: React.FC<QuizCardProps> = ({
   const progressRatio = totalQuestions > 0 ? questionNumber / totalQuestions : 0;
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-        },
-      ]}
-    >
-      {/* Top Header & Progress */}
+    <Card variant="outlined" padding="lg" style={styles.card}>
+      {/* Top Progress Header */}
       <View style={styles.topHeader}>
         <View style={styles.counterRow}>
           <View
             style={[
               styles.stepBadge,
-              { backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.2)' : theme.colors.lightGreen },
+              {
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accentBorder,
+              },
             ]}
           >
-            <Ionicons name="help-circle-outline" size={16} color={theme.colors.scientificGreen} />
-            <Text style={[styles.counterText, { color: theme.colors.scientificGreen }]}>
-              پرسش {toPersianDigits(questionNumber)} از {toPersianDigits(totalQuestions)}
+            <Ionicons
+              name="help-circle-outline"
+              size={15}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.caption,
+                {
+                  color: theme.colors.accent,
+                  fontFamily: theme.fontFamily.persianBold,
+                },
+              ]}
+            >
+              پرسش {toPersianDigits(questionNumber)} از{' '}
+              {toPersianDigits(totalQuestions)}
             </Text>
           </View>
 
-          <Text style={[styles.progressPercent, { color: theme.colors.secondaryText }]}>
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.secondaryText },
+            ]}
+          >
             {toPersianDigits(Math.round(progressRatio * 100))}٪
           </Text>
         </View>
 
-        {/* Progress Bar */}
         <View
           style={[
             styles.progressBarTrack,
-            { backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+            { backgroundColor: theme.colors.surfaceSubtle },
           ]}
         >
           <View
@@ -76,26 +84,32 @@ export const QuizCard: React.FC<QuizCardProps> = ({
               styles.progressBarFill,
               {
                 width: `${Math.max(progressRatio * 100, 5)}%`,
-                backgroundColor: theme.colors.scientificGreen,
+                backgroundColor: theme.colors.accent,
               },
             ]}
           />
         </View>
       </View>
 
-      {/* Question Prompt */}
-      <Text style={[styles.promptFa, { color: theme.colors.primaryText }]}>
+      {/* Prompt */}
+      <Text
+        style={[
+          theme.typography.sectionHeading,
+          styles.promptFa,
+          { color: theme.colors.primaryText },
+        ]}
+      >
         {question.promptFa}
       </Text>
 
-      {/* Prominent Highlight (e.g. Chemical Symbol or Target Name) */}
-      {question.highlightText && (
+      {/* Target Highlight Box */}
+      {question.highlightText ? (
         <View
           style={[
             styles.highlightBox,
             {
-              backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.12)' : '#F0F9F5',
-              borderColor: theme.isDark ? 'rgba(38, 125, 104, 0.35)' : theme.colors.scientificGreen,
+              backgroundColor: theme.colors.surfaceSubtle,
+              borderColor: theme.colors.accentBorder,
             },
           ]}
         >
@@ -103,181 +117,222 @@ export const QuizCard: React.FC<QuizCardProps> = ({
             style={[
               styles.highlightText,
               {
-                color: theme.isDark ? '#4ADE80' : theme.colors.forestGreen,
+                color: theme.colors.accent,
+                fontFamily: /^[A-Za-z0-9\s]+$/.test(question.highlightText)
+                  ? theme.fontFamily.latinScientific
+                  : theme.fontFamily.persianBold,
               },
             ]}
           >
             {question.highlightText}
           </Text>
         </View>
-      )}
+      ) : null}
 
-      {/* Answer Choices List */}
+      {/* Options */}
       <View style={styles.optionsList}>
         {question.options.map((opt, idx) => {
           const isSelected = selectedOption === opt;
           const isCorrect = opt === question.correctAnswer;
+          const isLatinOpt = /^[A-Za-z0-9\s\-,.]+$/.test(opt);
 
-          // Determine styling based on submission & selection
-          let itemBg = theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC';
-          let itemBorder = theme.isDark ? 'rgba(255, 255, 255, 0.1)' : '#E2E8F0';
-          let badgeBg = theme.isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0';
+          let itemBg = theme.colors.surfaceSubtle;
+          let itemBorder = theme.colors.border;
+          let badgeBg = theme.colors.surfaceElevated;
           let badgeText = theme.colors.secondaryText;
           let textColor = theme.colors.primaryText;
 
           if (hasSubmitted) {
             if (isCorrect) {
-              itemBg = theme.isDark ? 'rgba(5, 150, 105, 0.2)' : '#ECFDF5';
-              itemBorder = '#059669';
-              badgeBg = '#059669';
-              badgeText = '#FFFFFF';
-              textColor = theme.isDark ? '#6EE7B7' : '#047857';
+              itemBg = theme.colors.semantic.successSoft;
+              itemBorder = theme.colors.semantic.success;
+              badgeBg = theme.colors.semantic.success;
+              badgeText = theme.colors.inverseText;
+              textColor = theme.colors.semantic.success;
             } else if (isSelected && !isCorrect) {
-              itemBg = theme.isDark ? 'rgba(220, 38, 38, 0.2)' : '#FEF2F2';
-              itemBorder = '#DC2626';
-              badgeBg = '#DC2626';
-              badgeText = '#FFFFFF';
-              textColor = theme.isDark ? '#FCA5A5' : '#B91C1C';
+              itemBg = theme.colors.semantic.errorSoft;
+              itemBorder = theme.colors.semantic.error;
+              badgeBg = theme.colors.semantic.error;
+              badgeText = theme.colors.inverseText;
+              textColor = theme.colors.semantic.error;
             }
           } else if (isSelected) {
-            itemBg = theme.isDark ? 'rgba(38, 125, 104, 0.2)' : '#E6F4F0';
-            itemBorder = theme.colors.scientificGreen;
-            badgeBg = theme.colors.scientificGreen;
-            badgeText = '#FFFFFF';
-            textColor = theme.isDark ? '#4ADE80' : theme.colors.forestGreen;
+            itemBg = theme.colors.accentSoft;
+            itemBorder = theme.colors.accent;
+            badgeBg = theme.colors.accent;
+            badgeText = theme.colors.inverseText;
+            textColor = theme.colors.primaryText;
           }
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={`opt-${idx}`}
-              style={[
+              disabled={hasSubmitted}
+              onPress={() => onSelectOption(opt)}
+              style={({ pressed }) => [
                 styles.optionItem,
                 {
                   backgroundColor: itemBg,
                   borderColor: itemBorder,
                 },
+                pressed &&
+                  !hasSubmitted && {
+                    opacity: 0.86,
+                    transform: [{ scale: 0.99 }],
+                  },
               ]}
-              activeOpacity={hasSubmitted ? 1 : 0.7}
-              onPress={() => !hasSubmitted && onSelectOption(opt)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected, disabled: hasSubmitted }}
             >
-              <View style={[styles.optLetterBox, { backgroundColor: badgeBg }]}>
-                <Text style={[styles.optLetterText, { color: badgeText }]}>
+              <View style={[styles.optIndexBox, { backgroundColor: badgeBg }]}>
+                <Text
+                  style={[
+                    styles.optIndexText,
+                    {
+                      color: badgeText,
+                      fontFamily: theme.fontFamily.persianBold,
+                    },
+                  ]}
+                >
                   {toPersianDigits(idx + 1)}
                 </Text>
               </View>
 
-              <Text style={[styles.optionText, { color: textColor }]}>
+              <Text
+                style={[
+                  styles.optionText,
+                  isLatinOpt ? ltrStyle : undefined,
+                  {
+                    color: textColor,
+                    fontFamily: isLatinOpt
+                      ? theme.fontFamily.latinScientific
+                      : theme.fontFamily.persianMedium,
+                    textAlign: isLatinOpt ? 'left' : 'right',
+                  },
+                ]}
+              >
                 {opt}
               </Text>
 
-              {/* Status Icons */}
-              {hasSubmitted && isCorrect && (
-                <View style={styles.statusIconWrap}>
-                  <Ionicons name="checkmark-circle" size={20} color="#059669" />
-                </View>
-              )}
-              {hasSubmitted && isSelected && !isCorrect && (
-                <View style={styles.statusIconWrap}>
-                  <Ionicons name="close-circle" size={20} color="#DC2626" />
-                </View>
-              )}
-            </TouchableOpacity>
+              {hasSubmitted && isCorrect ? (
+                <Ionicons
+                  name="checkmark-circle"
+                  size={20}
+                  color={theme.colors.semantic.success}
+                />
+              ) : null}
+              {hasSubmitted && isSelected && !isCorrect ? (
+                <Ionicons
+                  name="close-circle"
+                  size={20}
+                  color={theme.colors.semantic.error}
+                />
+              ) : null}
+            </Pressable>
           );
         })}
       </View>
 
-      {/* Explanation when submitted */}
-      {hasSubmitted && (
+      {/* Scientific Explanation Callout */}
+      {hasSubmitted ? (
         <View
           style={[
             styles.explanationBox,
             {
-              backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.12)' : '#F0F9F5',
-              borderRightColor: theme.colors.scientificGreen,
+              backgroundColor: theme.colors.surfaceSubtle,
+              borderStartColor: theme.colors.accent,
+              borderColor: theme.colors.border,
             },
           ]}
         >
           <View style={styles.explanationHeader}>
-            <Ionicons name="bulb-outline" size={18} color={theme.colors.scientificGreen} />
-            <Text style={[styles.explanationTitle, { color: theme.colors.primaryText }]}>
-              تحلیل علمی پاسخ:
+            <Ionicons
+              name="bulb-outline"
+              size={16}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.subtitle,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              تحلیل علمی پاسخ
             </Text>
           </View>
-          <Text style={[styles.explanationText, { color: theme.colors.secondaryText }]}>
+          <Text
+            style={[
+              theme.typography.bodySmall,
+              {
+                color: theme.colors.secondaryText,
+                textAlign: 'right',
+                lineHeight: 20,
+              },
+            ]}
+          >
             {question.explanationFa}
           </Text>
         </View>
-      )}
+      ) : null}
 
-      {/* Bottom CTA Row */}
+      {/* Bottom Action */}
       <View style={styles.actionRow}>
         {!hasSubmitted ? (
-          <TouchableOpacity
-            style={[
-              styles.submitBtn,
-              {
-                backgroundColor: selectedOption
-                  ? theme.colors.scientificGreen
-                  : theme.isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : '#CBD5E1',
-              },
-            ]}
+          <Button
+            title="بررسی پاسخ"
+            variant="primary"
+            size="lg"
             disabled={!selectedOption}
-            activeOpacity={0.8}
             onPress={onSubmit}
-          >
-            <Text
-              style={[
-                styles.submitBtnText,
-                { color: selectedOption ? '#FFFFFF' : theme.isDark ? '#64748B' : '#94A3B8' },
-              ]}
-            >
-              بررسی پاسخ
-            </Text>
-            <Ionicons
-              name="checkmark"
-              size={18}
-              color={selectedOption ? '#FFFFFF' : theme.isDark ? '#64748B' : '#94A3B8'}
-            />
-          </TouchableOpacity>
+            icon={
+              <Ionicons
+                name="checkmark-outline"
+                size={18}
+                color={
+                  selectedOption
+                    ? theme.colors.inverseText
+                    : theme.colors.mutedText
+                }
+              />
+            }
+          />
         ) : (
-          <TouchableOpacity
-            style={[styles.nextBtn, { backgroundColor: theme.colors.forestGreen }]}
-            activeOpacity={0.8}
+          <Button
+            title={
+              questionNumber < totalQuestions
+                ? 'پرسش بعدی'
+                : 'مشاهده کارنامه آزمون'
+            }
+            variant="primary"
+            size="lg"
             onPress={onNext}
-          >
-            <Text style={styles.nextBtnText}>
-              {questionNumber < totalQuestions ? 'پرسش بعدی' : 'مشاهده کارنامه آزمون'}
-            </Text>
-            <Ionicons name="arrow-back-outline" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
+            iconPosition="end"
+            icon={
+              <Ionicons
+                name="arrow-back-outline"
+                size={18}
+                color={theme.colors.inverseText}
+              />
+            }
+          />
         )}
       </View>
-    </View>
+    </Card>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    marginVertical: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
+    marginVertical: 4,
+    gap: 14,
   },
   topHeader: {
-    marginBottom: 14,
+    gap: 8,
   },
   counterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
   },
   stepBadge: {
     flexDirection: 'row',
@@ -286,44 +341,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
-  },
-  counterText: {
-    fontSize: 12,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  progressPercent: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Medium',
+    borderWidth: 1,
   },
   progressBarTrack: {
-    height: 5,
-    borderRadius: 2.5,
+    height: 6,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 2.5,
+    borderRadius: 999,
   },
   promptFa: {
-    fontSize: 15,
-    fontFamily: 'Vazirmatn-Bold',
-    lineHeight: 24,
-    marginBottom: 12,
     textAlign: 'right',
+    lineHeight: 26,
   },
   highlightBox: {
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: 12,
-    paddingVertical: 18,
+    paddingVertical: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
   },
   highlightText: {
-    fontSize: 38,
-    fontFamily: 'System',
-    fontWeight: 'bold',
-    letterSpacing: 1,
+    fontSize: 34,
+    letterSpacing: 0.8,
   },
   optionsList: {
     gap: 10,
@@ -332,79 +374,39 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 12,
-    paddingVertical: 12,
+    paddingVertical: 13,
     paddingHorizontal: 12,
-    borderWidth: 1.5,
+    borderWidth: 1.25,
     gap: 12,
+    minHeight: 50,
   },
-  optLetterBox: {
+  optIndexBox: {
     width: 26,
     height: 26,
-    borderRadius: 13,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  optLetterText: {
+  optIndexText: {
     fontSize: 12,
-    fontFamily: 'Vazirmatn-Bold',
   },
   optionText: {
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Medium',
+    fontSize: 14,
     flex: 1,
-    textAlign: 'right',
-  },
-  statusIconWrap: {
-    marginLeft: 4,
   },
   explanationBox: {
-    marginTop: 16,
     borderRadius: 10,
     padding: 12,
-    borderRightWidth: 4,
+    borderWidth: 1,
+    borderStartWidth: 3,
+    gap: 5,
   },
   explanationHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
-  },
-  explanationTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  explanationText: {
-    fontSize: 12,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 20,
-    textAlign: 'right',
   },
   actionRow: {
-    marginTop: 16,
-  },
-  submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 13,
-    borderRadius: 10,
-  },
-  submitBtnText: {
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  nextBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    borderRadius: 10,
-  },
-  nextBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Bold',
+    marginTop: 2,
   },
 });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme';
 import { toPersianDigits } from '@/utils/rtl';
@@ -24,256 +24,194 @@ export const PeriodicHeader: React.FC<PeriodicHeaderProps> = ({
   onCreatorPress,
 }) => {
   const theme = useTheme();
+  const displayCount = filteredCount ?? totalElementsCount;
+  const isFiltered = filteredCount !== undefined && filteredCount !== totalElementsCount;
+
+  const navItems: {
+    key: string;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    accent: string;
+    onPress?: () => void;
+    a11yLabel: string;
+  }[] = [
+    {
+      key: 'learning',
+      label: 'آموزش',
+      icon: 'school-outline',
+      accent: theme.colors.oceanBlue,
+      onPress: onLearningPress,
+      a11yLabel: 'مرکز آموزش شیمی',
+    },
+    {
+      key: 'personal',
+      label: 'مطالعه',
+      icon: 'bookmark-outline',
+      accent: theme.colors.goldenAccent,
+      onPress: onPersonalPress,
+      a11yLabel: 'علاقه‌مندی‌ها، تاریخچه و مقایسه عناصر',
+    },
+    {
+      key: 'tools',
+      label: 'ابزارها',
+      icon: 'calculator-outline',
+      accent: theme.colors.accent,
+      onPress: onToolsPress,
+      a11yLabel: 'ابزارها و محاسبه‌گر شیمی',
+    },
+    {
+      key: 'creator',
+      label: 'سازنده',
+      icon: 'code-slash-outline',
+      accent: theme.colors.purple,
+      onPress: onCreatorPress,
+      a11yLabel: 'درباره سازنده برنامه',
+    },
+  ];
 
   return (
     <View style={styles.container}>
-      {/* Top Identity Row */}
+      {/* Row 1: Brand & Quick Search Trigger */}
       <View style={styles.topRow}>
-        {/* Brand Title & Subtitle */}
-        <View style={styles.brandContainer}>
-          <View style={styles.titleWithEmblem}>
-            <View
-              style={[
-                styles.emblemBox,
-                {
-                  backgroundColor: theme.isDark ? theme.colors.surfaceElevated : theme.colors.lightGreen,
-                  borderColor: theme.isDark ? theme.colors.border : `${theme.colors.scientificGreen}30`,
-                },
-              ]}
-            >
-              <Ionicons
-                name="nuclear"
-                size={16}
-                color={theme.colors.scientificGreen}
-              />
-            </View>
+        <View style={styles.brandCluster}>
+          <View
+            style={[
+              styles.emblemBox,
+              {
+                backgroundColor: theme.colors.surfaceElevated,
+                borderColor: theme.colors.accentBorder,
+              },
+            ]}
+          >
+            <Ionicons name="nuclear-outline" size={18} color={theme.colors.accent} />
+          </View>
 
-            <View>
+          <View style={styles.titleBlock}>
+            <View style={styles.titleLine}>
               <Text
                 style={[
                   styles.brandTitle,
                   {
-                    color: theme.isDark ? theme.colors.primaryText : theme.colors.forestGreen,
+                    color: theme.colors.primaryText,
                     fontFamily: theme.fontFamily.persianBold,
                   },
                 ]}
               >
                 مارس المنت
               </Text>
-              <View style={styles.metaRow}>
+              <View
+                style={[
+                  styles.countPill,
+                  {
+                    backgroundColor: isFiltered
+                      ? theme.colors.accentSoft
+                      : theme.colors.surfaceElevated,
+                    borderColor: isFiltered
+                      ? theme.colors.accentBorder
+                      : theme.colors.border,
+                  },
+                ]}
+              >
                 <Text
                   style={[
-                    styles.brandSubtitle,
+                    styles.countText,
                     {
-                      color: theme.colors.secondaryText,
-                      fontFamily: theme.fontFamily.persianRegular,
+                      color: isFiltered ? theme.colors.accent : theme.colors.secondaryText,
+                      fontFamily: theme.fontFamily.persianSemiBold,
                     },
                   ]}
                 >
-                  جدول تناوبی عناصر
+                  {toPersianDigits(displayCount)} عنصر
                 </Text>
-                <View style={[styles.metaDot, { backgroundColor: theme.colors.secondaryText }]} />
-                <View
-                  style={[
-                    styles.countPill,
-                    {
-                      backgroundColor: theme.isDark ? `${theme.colors.scientificGreen}20` : theme.colors.lightGreen,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.countText,
-                      {
-                        color: theme.colors.scientificGreen,
-                        fontFamily: theme.fontFamily.persianBold,
-                      },
-                    ]}
-                  >
-                    {toPersianDigits(filteredCount ?? totalElementsCount)} عنصر
-                  </Text>
-                </View>
               </View>
             </View>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.brandSubtitle,
+                {
+                  color: theme.colors.mutedText,
+                  fontFamily: theme.fontFamily.persianRegular,
+                },
+              ]}
+            >
+              جدول تناوبی استاندارد آیوپاک
+            </Text>
           </View>
         </View>
 
-        {/* Quick Search Action */}
         {onSearchPress ? (
-          <TouchableOpacity
-            style={[
+          <Pressable
+            onPress={onSearchPress}
+            hitSlop={theme.interactive.hitSlopSm}
+            style={({ pressed }) => [
               styles.searchTriggerBtn,
               {
-                backgroundColor: theme.isDark ? theme.colors.surfaceElevated : theme.colors.surface,
-                borderColor: theme.isDark ? theme.colors.border : theme.colors.cardBorder,
+                backgroundColor: pressed
+                  ? theme.colors.surfaceMuted
+                  : theme.colors.inputBackground,
+                borderColor: pressed
+                  ? theme.colors.accent
+                  : theme.colors.borderStrong,
               },
+              pressed && { transform: [{ scale: theme.interactive.pressedScale }] },
             ]}
-            onPress={onSearchPress}
-            activeOpacity={theme.interactive.activeOpacity}
             accessibilityRole="button"
-            accessibilityLabel="جستجوی سریع در عناصر"
+            accessibilityLabel="جستجو و فیلتر عناصر"
           >
-            <Ionicons name="search" size={16} color={theme.colors.scientificGreen} />
+            <Ionicons name="search-outline" size={16} color={theme.colors.accent} />
             <Text
               style={[
                 styles.searchBtnText,
                 {
-                  color: theme.colors.primaryText,
+                  color: theme.colors.secondaryText,
                   fontFamily: theme.fontFamily.persianMedium,
                 },
               ]}
             >
               جستجو
             </Text>
-          </TouchableOpacity>
+          </Pressable>
         ) : null}
       </View>
 
-      {/* Navigation Quick Access Bar */}
+      {/* Row 2: Compact Navigation Bar */}
       <View style={styles.navBar}>
-        {onLearningPress ? (
-          <TouchableOpacity
-            style={[
-              styles.navItem,
-              {
-                backgroundColor: theme.isDark ? theme.colors.card : theme.colors.surface,
-                borderColor: theme.colors.cardBorder,
-              },
-            ]}
-            onPress={onLearningPress}
-            activeOpacity={theme.interactive.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel="مرکز آموزش شیمی"
-          >
-            <View
-              style={[
-                styles.navIconBox,
-                { backgroundColor: theme.isDark ? `${theme.colors.oceanBlue}20` : '#EBF3F8' },
-              ]}
-            >
-              <Ionicons name="school-outline" size={15} color={theme.colors.oceanBlue} />
-            </View>
-            <Text
-              style={[
-                styles.navLabel,
+        {navItems.map((item) => {
+          if (!item.onPress) return null;
+          return (
+            <Pressable
+              key={item.key}
+              onPress={item.onPress}
+              style={({ pressed }) => [
+                styles.navItem,
                 {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianMedium,
+                  backgroundColor: pressed
+                    ? theme.colors.surfaceElevated
+                    : theme.colors.surface,
+                  borderColor: pressed ? `${item.accent}60` : theme.colors.border,
                 },
+                pressed && { transform: [{ scale: theme.interactive.pressedScale }] },
               ]}
+              accessibilityRole="button"
+              accessibilityLabel={item.a11yLabel}
             >
-              آموزش
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {onPersonalPress ? (
-          <TouchableOpacity
-            style={[
-              styles.navItem,
-              {
-                backgroundColor: theme.isDark ? theme.colors.card : theme.colors.surface,
-                borderColor: theme.colors.cardBorder,
-              },
-            ]}
-            onPress={onPersonalPress}
-            activeOpacity={theme.interactive.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel="علاقه‌مندی‌ها و مقایسه عناصر"
-          >
-            <View
-              style={[
-                styles.navIconBox,
-                { backgroundColor: theme.isDark ? `${theme.colors.goldenAccent}20` : '#FEF6E9' },
-              ]}
-            >
-              <Ionicons name="bookmark-outline" size={15} color={theme.colors.goldenAccent} />
-            </View>
-            <Text
-              style={[
-                styles.navLabel,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianMedium,
-                },
-              ]}
-            >
-              نشان‌شده‌ها
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {onToolsPress ? (
-          <TouchableOpacity
-            style={[
-              styles.navItem,
-              {
-                backgroundColor: theme.isDark ? theme.colors.card : theme.colors.surface,
-                borderColor: theme.colors.cardBorder,
-              },
-            ]}
-            onPress={onToolsPress}
-            activeOpacity={theme.interactive.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel="ابزارها و محاسبه‌گر شیمی"
-          >
-            <View
-              style={[
-                styles.navIconBox,
-                { backgroundColor: theme.isDark ? `${theme.colors.scientificGreen}20` : theme.colors.lightGreen },
-              ]}
-            >
-              <Ionicons name="calculator-outline" size={15} color={theme.colors.scientificGreen} />
-            </View>
-            <Text
-              style={[
-                styles.navLabel,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianMedium,
-                },
-              ]}
-            >
-              ابزارها
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {onCreatorPress ? (
-          <TouchableOpacity
-            style={[
-              styles.navItem,
-              {
-                backgroundColor: theme.isDark ? theme.colors.card : theme.colors.surface,
-                borderColor: theme.colors.cardBorder,
-              },
-            ]}
-            onPress={onCreatorPress}
-            activeOpacity={theme.interactive.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel="درباره سازنده"
-          >
-            <View
-              style={[
-                styles.navIconBox,
-                { backgroundColor: theme.isDark ? `${theme.colors.purple}20` : '#F4EFF9' },
-              ]}
-            >
-              <Ionicons name="person-outline" size={15} color={theme.colors.purple} />
-            </View>
-            <Text
-              style={[
-                styles.navLabel,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianMedium,
-                },
-              ]}
-            >
-              سازنده
-            </Text>
-          </TouchableOpacity>
-        ) : null}
+              <Ionicons name={item.icon} size={15} color={item.accent} />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.navLabel,
+                  {
+                    color: theme.colors.primaryText,
+                    fontFamily: theme.fontFamily.persianMedium,
+                  },
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -282,19 +220,18 @@ export const PeriodicHeader: React.FC<PeriodicHeaderProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 4,
+    paddingTop: 8,
+    paddingBottom: 6,
     gap: 8,
   },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
-  brandContainer: {
+  brandCluster: {
     flex: 1,
-  },
-  titleWithEmblem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -307,44 +244,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  titleBlock: {
+    flex: 1,
+  },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   brandTitle: {
     fontSize: 16,
     lineHeight: 22,
     textAlign: 'right',
   },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 1,
-  },
-  brandSubtitle: {
-    fontSize: 11,
-    lineHeight: 16,
-    textAlign: 'right',
-  },
-  metaDot: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    opacity: 0.5,
-  },
   countPill: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   countText: {
     fontSize: 10,
     lineHeight: 14,
+  },
+  brandSubtitle: {
+    fontSize: 10.5,
+    lineHeight: 15,
+    textAlign: 'right',
   },
   searchTriggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
+    height: 36,
+    borderRadius: 10,
     borderWidth: 1,
   },
   searchBtnText: {
@@ -353,7 +287,6 @@ const styles = StyleSheet.create({
   navBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 6,
   },
   navItem: {
@@ -361,18 +294,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
+    minHeight: 36,
     paddingHorizontal: 6,
-    borderRadius: 10,
+    borderRadius: 9,
     borderWidth: 1,
-    gap: 6,
-  },
-  navIconBox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
   },
   navLabel: {
     fontSize: 11,

@@ -1,30 +1,34 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { ScreenContainer } from '@/components';
-import { useTheme } from '@/theme';
+import { AppTopBar, Button, Chip, ScreenContainer } from '@/components';
+import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
 import {
+  filterStateStore,
+  INITIAL_FILTERS,
+  MetalClassification,
+  searchAndFilterElements,
   SearchFilterState,
   SortOption,
-  MetalClassification,
-  filterStateStore,
-  searchAndFilterElements,
-  INITIAL_FILTERS,
 } from '@/services/searchService';
-import { ElementCategory, ElementBlock, StandardState } from '@/types/element';
-import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
+import { useTheme } from '@/theme';
+import { ElementBlock, ElementCategory, StandardState } from '@/types/element';
 import { toPersianDigits } from '@/utils/rtl';
 
-const SORT_OPTIONS: { id: SortOption; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'atomic-asc', label: 'شماره اتمی (صعودی)', icon: 'arrow-up' },
-  { id: 'atomic-desc', label: 'شماره اتمی (نزولی)', icon: 'arrow-down' },
+const SORT_OPTIONS: {
+  id: SortOption;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+}[] = [
+  { id: 'atomic-asc', label: 'شماره اتمی (صعودی)', icon: 'arrow-up-outline' },
+  { id: 'atomic-desc', label: 'شماره اتمی (نزولی)', icon: 'arrow-down-outline' },
   { id: 'mass-asc', label: 'جرم اتمی (کم به زیاد)', icon: 'scale-outline' },
   { id: 'mass-desc', label: 'جرم اتمی (زیاد به کم)', icon: 'scale-outline' },
   { id: 'name-fa-asc', label: 'الفبای فارسی (الف تا ی)', icon: 'text-outline' },
@@ -50,10 +54,13 @@ export default function FilterScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const [draftFilters, setDraftFilters] = useState<SearchFilterState>(() => filterStateStore.getFilters());
-  const [draftSort, setDraftSort] = useState<SortOption>(() => filterStateStore.getSort());
+  const [draftFilters, setDraftFilters] = useState<SearchFilterState>(() =>
+    filterStateStore.getFilters()
+  );
+  const [draftSort, setDraftSort] = useState<SortOption>(() =>
+    filterStateStore.getSort()
+  );
 
-  // Active filter count
   const activeCount = useMemo(() => {
     let count = 0;
     if (draftFilters.category !== 'all') count++;
@@ -66,7 +73,6 @@ export default function FilterScreen() {
     return count;
   }, [draftFilters, draftSort]);
 
-  // Real-time matched elements count
   const matchedCount = useMemo(() => {
     return searchAndFilterElements('', draftFilters, draftSort).length;
   }, [draftFilters, draftSort]);
@@ -82,611 +88,479 @@ export default function FilterScreen() {
     setDraftSort('atomic-asc');
   };
 
-  return (
-    <ScreenContainer scrollable={false} contentContainerStyle={{ padding: 0 }}>
-      {/* Header Bar */}
-      <View
+  const renderSectionTitle = (
+    title: string,
+    icon: keyof typeof Ionicons.glyphMap,
+    color: string = theme.colors.accent
+  ) => (
+    <View style={styles.sectionHeaderRow}>
+      <Ionicons name={icon} size={15} color={color} />
+      <Text
         style={[
-          styles.header,
-          {
-            backgroundColor: theme.colors.surface,
-            borderBottomColor: theme.colors.border,
-          },
+          theme.typography.titleMedium,
+          styles.sectionTitle,
+          { color: theme.colors.primaryText },
         ]}
       >
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={[
-            styles.iconBtn,
-            { backgroundColor: theme.isDark ? theme.colors.surfaceElevated : theme.colors.lightGreen },
-          ]}
-          hitSlop={theme.interactive.hitSlopSm}
-          accessibilityRole="button"
-          accessibilityLabel="بازگشت"
-        >
-          <Ionicons name="arrow-forward" size={20} color={theme.colors.primaryText} />
-        </TouchableOpacity>
+        {title}
+      </Text>
+    </View>
+  );
 
-        <View style={styles.headerTitleCol}>
-          <Text
-            style={[
-              styles.headerTitle,
-              {
-                color: theme.colors.primaryText,
-                fontFamily: theme.fontFamily.persianBold,
-              },
-            ]}
-          >
-            فیلترهای پیشرفته و مرتب‌سازی
-          </Text>
-          {activeCount > 0 ? (
-            <Text
-              style={[
-                styles.headerSubtitle,
-                {
-                  color: theme.colors.scientificGreen,
-                  fontFamily: theme.fontFamily.persianMedium,
-                },
-              ]}
+  return (
+    <ScreenContainer scrollable={false} contentContainerStyle={styles.container}>
+      <AppTopBar
+        title="فیلتر و مرتب‌سازی"
+        subtitle={
+          activeCount > 0
+            ? `${toPersianDigits(activeCount)} فیلتر فعال`
+            : 'نمایش تمام عناصر'
+        }
+        onBack={() => router.back()}
+        backLabel="بستن"
+        backIcon="close-outline"
+        style={styles.topBar}
+        rightSlot={
+          activeCount > 0 ? (
+            <Pressable
+              onPress={handleReset}
+              hitSlop={theme.interactive.hitSlopSm}
+              style={styles.resetBtn}
             >
-              {toPersianDigits(activeCount)} فیلتر فعال است
-            </Text>
-          ) : null}
-        </View>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  {
+                    color: theme.colors.semantic.error,
+                    fontFamily: theme.fontFamily.persianSemiBold,
+                  },
+                ]}
+              >
+                حذف همه
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
-        {activeCount > 0 ? (
-          <TouchableOpacity
-            onPress={handleReset}
-            style={styles.resetBtn}
-            hitSlop={theme.interactive.hitSlopSm}
-          >
-            <Text
-              style={[
-                styles.resetText,
-                {
-                  color: theme.colors.coral,
-                  fontFamily: theme.fontFamily.persianMedium,
-                },
-              ]}
-            >
-              حذف همه
-            </Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 44 }} />
-        )}
-      </View>
-
-      {/* Scrollable Filter Categories */}
       <ScrollView
         style={styles.scrollBody}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 1. Sort Options */}
+        {/* 1. Sort Selection */}
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="swap-vertical" size={15} color={theme.colors.scientificGreen} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              ترتیب نمایش نتایج
-            </Text>
-          </View>
-          <View style={styles.chipsWrap}>
-            {SORT_OPTIONS.map((opt) => {
+          {renderSectionTitle('ترتیب نمایش نتایج', 'swap-vertical-outline')}
+          <View
+            style={[
+              styles.listCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {SORT_OPTIONS.map((opt, idx) => {
               const active = draftSort === opt.id;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={opt.id}
+                  onPress={() => setDraftSort(opt.id)}
+                  style={({ pressed }) => [
+                    styles.sortRow,
+                    idx < SORT_OPTIONS.length - 1 && {
+                      borderBottomColor: theme.colors.separator,
+                      borderBottomWidth: 1,
+                    },
+                    active && { backgroundColor: theme.colors.accentSoft },
+                    pressed && !active && { backgroundColor: theme.colors.surfaceElevated },
+                  ]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                >
+                  <View style={styles.sortRowStart}>
+                    <Ionicons
+                      name={opt.icon}
+                      size={15}
+                      color={active ? theme.colors.accent : theme.colors.mutedText}
+                    />
+                    <Text
+                      style={[
+                        theme.typography.bodyMedium,
+                        {
+                          color: active
+                            ? theme.colors.primaryText
+                            : theme.colors.secondaryText,
+                          fontFamily: active
+                            ? theme.fontFamily.persianBold
+                            : theme.fontFamily.persianRegular,
+                        },
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={active ? 'radio-button-on' : 'radio-button-off'}
+                    size={18}
+                    color={active ? theme.colors.accent : theme.colors.mutedText}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 2. Metal Type Segmented Control */}
+        <View style={styles.sectionBlock}>
+          {renderSectionTitle('نوع فلزی', 'shapes-outline', theme.colors.oceanBlue)}
+          <View
+            style={[
+              styles.segmentedBar,
+              {
+                backgroundColor: theme.colors.surfaceSubtle,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {[
+              { id: 'all' as const, label: 'همه' },
+              ...METAL_TYPES,
+            ].map((item) => {
+              const active = draftFilters.metalType === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() =>
+                    setDraftFilters({ ...draftFilters, metalType: item.id })
+                  }
                   style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                        : theme.colors.card,
-                      borderColor: active ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
+                    styles.segmentBtn,
+                    active && {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.accentBorder,
                     },
                   ]}
-                  onPress={() => setDraftSort(opt.id)}
-                  activeOpacity={theme.interactive.activeOpacity}
                 >
-                  <Ionicons
-                    name={opt.icon}
-                    size={13}
-                    color={active ? theme.colors.scientificGreen : theme.colors.secondaryText}
-                    style={{ marginEnd: 4 }}
-                  />
                   <Text
                     style={[
-                      styles.chipText,
+                      styles.segmentText,
                       {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
+                        color: active
+                          ? theme.colors.accent
+                          : theme.colors.secondaryText,
                         fontFamily: active
                           ? theme.fontFamily.persianBold
                           : theme.fontFamily.persianMedium,
                       },
                     ]}
                   >
-                    {opt.label}
+                    {item.label}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* 2. Metal Type */}
+        {/* 3. Standard State Segmented Control */}
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="shapes-outline" size={15} color={theme.colors.oceanBlue} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              طبقه‌بندی ساختاری فلزات
-            </Text>
-          </View>
-          <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: draftFilters.metalType === 'all'
-                    ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                    : theme.colors.card,
-                  borderColor: draftFilters.metalType === 'all' ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                  borderWidth: draftFilters.metalType === 'all' ? 1.6 : 1,
-                },
-              ]}
-              onPress={() => setDraftFilters({ ...draftFilters, metalType: 'all' })}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  {
-                    color: draftFilters.metalType === 'all' ? theme.colors.primaryText : theme.colors.secondaryText,
-                    fontFamily: draftFilters.metalType === 'all' ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
-                  },
-                ]}
-              >
-                همه طبقه‌ها
-              </Text>
-            </TouchableOpacity>
-            {METAL_TYPES.map((type) => {
-              const active = draftFilters.metalType === type.id;
+          {renderSectionTitle('حالت در شرایط استاندارد (STP)', 'water-outline', theme.colors.purple)}
+          <View
+            style={[
+              styles.segmentedBar,
+              {
+                backgroundColor: theme.colors.surfaceSubtle,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            {[
+              { id: 'all' as const, label: 'همه' },
+              ...STATES,
+            ].map((item) => {
+              const active = draftFilters.state === item.id;
               return (
-                <TouchableOpacity
-                  key={type.id}
+                <Pressable
+                  key={item.id}
+                  onPress={() =>
+                    setDraftFilters({ ...draftFilters, state: item.id })
+                  }
                   style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                        : theme.colors.card,
-                      borderColor: active ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
+                    styles.segmentBtn,
+                    active && {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.accentBorder,
                     },
                   ]}
-                  onPress={() => setDraftFilters({ ...draftFilters, metalType: type.id })}
                 >
                   <Text
                     style={[
-                      styles.chipText,
+                      styles.segmentText,
                       {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
-                        fontFamily: active ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
+                        color: active
+                          ? theme.colors.accent
+                          : theme.colors.secondaryText,
+                        fontFamily: active
+                          ? theme.fontFamily.persianBold
+                          : theme.fontFamily.persianMedium,
                       },
                     ]}
                   >
-                    {type.label}
+                    {item.label}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* 3. Physical State */}
+        {/* 4. Electron Block Segmented Control */}
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="water-outline" size={15} color={theme.colors.purple} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              حالت در شرایط استاندارد (STP)
-            </Text>
-          </View>
-          <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: draftFilters.state === 'all'
-                    ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                    : theme.colors.card,
-                  borderColor: draftFilters.state === 'all' ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                  borderWidth: draftFilters.state === 'all' ? 1.6 : 1,
-                },
-              ]}
-              onPress={() => setDraftFilters({ ...draftFilters, state: 'all' })}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  {
-                    color: draftFilters.state === 'all' ? theme.colors.primaryText : theme.colors.secondaryText,
-                    fontFamily: draftFilters.state === 'all' ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
-                  },
-                ]}
-              >
-                همه حالت‌ها
-              </Text>
-            </TouchableOpacity>
-            {STATES.map((st) => {
-              const active = draftFilters.state === st.id;
-              return (
-                <TouchableOpacity
-                  key={st.id}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                        : theme.colors.card,
-                      borderColor: active ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
-                    },
-                  ]}
-                  onPress={() => setDraftFilters({ ...draftFilters, state: st.id })}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
-                        fontFamily: active ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
-                      },
-                    ]}
-                  >
-                    {st.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* 4. Element Block */}
-        <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="grid-outline" size={15} color={theme.colors.goldenAccent} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              بلوک الکترونی (s, p, d, f)
-            </Text>
-          </View>
-          <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: draftFilters.block === 'all'
-                    ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                    : theme.colors.card,
-                  borderColor: draftFilters.block === 'all' ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                  borderWidth: draftFilters.block === 'all' ? 1.6 : 1,
-                },
-              ]}
+          {renderSectionTitle('بلوک الکترونی', 'grid-outline', theme.colors.goldenAccent)}
+          <View
+            style={[
+              styles.segmentedBar,
+              {
+                backgroundColor: theme.colors.surfaceSubtle,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <Pressable
               onPress={() => setDraftFilters({ ...draftFilters, block: 'all' })}
+              style={[
+                styles.segmentBtn,
+                draftFilters.block === 'all' && {
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.accentBorder,
+                },
+              ]}
             >
               <Text
                 style={[
-                  styles.chipText,
+                  styles.segmentText,
                   {
-                    color: draftFilters.block === 'all' ? theme.colors.primaryText : theme.colors.secondaryText,
-                    fontFamily: draftFilters.block === 'all' ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
+                    color:
+                      draftFilters.block === 'all'
+                        ? theme.colors.accent
+                        : theme.colors.secondaryText,
+                    fontFamily:
+                      draftFilters.block === 'all'
+                        ? theme.fontFamily.persianBold
+                        : theme.fontFamily.persianMedium,
                   },
                 ]}
               >
-                همه بلوک‌ها
+                همه
               </Text>
-            </TouchableOpacity>
+            </Pressable>
             {BLOCKS.map((blk) => {
               const active = draftFilters.block === blk;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={blk}
+                  onPress={() =>
+                    setDraftFilters({
+                      ...draftFilters,
+                      block: active ? 'all' : blk,
+                    })
+                  }
                   style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                        : theme.colors.card,
-                      borderColor: active ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
+                    styles.segmentBtn,
+                    active && {
+                      backgroundColor: theme.colors.surfaceElevated,
+                      borderColor: theme.colors.accentBorder,
                     },
                   ]}
-                  onPress={() => setDraftFilters({ ...draftFilters, block: blk })}
                 >
                   <Text
                     style={[
-                      styles.chipText,
+                      styles.segmentText,
                       {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
+                        color: active
+                          ? theme.colors.accent
+                          : theme.colors.secondaryText,
                         fontFamily: theme.fontFamily.latinScientific,
-                        fontWeight: active ? '700' : '500',
+                        fontWeight: active ? '700' : '600',
                       },
                     ]}
                   >
-                    بلوک {blk}
+                    {blk}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* 5. Period (1 to 7) */}
+        {/* 5. Period Selector Strip (1..7) */}
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="reorder-four-outline" size={15} color={theme.colors.coral} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              دوره در جدول تناوبی (۱ تا ۷)
-            </Text>
-          </View>
-          <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: draftFilters.period === 'all'
-                    ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                    : theme.colors.card,
-                  borderColor: draftFilters.period === 'all' ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                  borderWidth: draftFilters.period === 'all' ? 1.6 : 1,
-                },
-              ]}
-              onPress={() => setDraftFilters({ ...draftFilters, period: 'all' })}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  {
-                    color: draftFilters.period === 'all' ? theme.colors.primaryText : theme.colors.secondaryText,
-                    fontFamily: draftFilters.period === 'all' ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
-                  },
-                ]}
+          <View style={styles.sectionHeaderSpread}>
+            {renderSectionTitle('دوره جدول (۱ تا ۷)', 'reorder-four-outline', theme.colors.coral)}
+            {draftFilters.period !== 'all' ? (
+              <Pressable
+                onPress={() =>
+                  setDraftFilters({ ...draftFilters, period: 'all' })
+                }
               >
-                همه دوره‌ها
-              </Text>
-            </TouchableOpacity>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.accent },
+                  ]}
+                >
+                  همه دوره‌ها
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.periodStrip}>
             {PERIODS.map((p) => {
               const active = draftFilters.period === p;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={p}
+                  onPress={() =>
+                    setDraftFilters({
+                      ...draftFilters,
+                      period: active ? 'all' : p,
+                    })
+                  }
                   style={[
-                    styles.chip,
+                    styles.numCell,
                     {
                       backgroundColor: active
-                        ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                        : theme.colors.card,
-                      borderColor: active ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
+                        ? theme.colors.accentSoft
+                        : theme.colors.surface,
+                      borderColor: active
+                        ? theme.colors.accent
+                        : theme.colors.border,
                     },
                   ]}
-                  onPress={() => setDraftFilters({ ...draftFilters, period: p })}
                 >
                   <Text
                     style={[
-                      styles.chipText,
+                      styles.numCellText,
                       {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
-                        fontFamily: active ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
+                        color: active
+                          ? theme.colors.accent
+                          : theme.colors.primaryText,
+                        fontFamily: theme.fontFamily.persianBold,
                       },
                     ]}
                   >
-                    دوره {toPersianDigits(p)}
+                    {toPersianDigits(p)}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* 6. Group (1 to 18) */}
+        {/* 6. Group Selector Grid (1..18) */}
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="apps-outline" size={15} color={theme.colors.scientificGreen} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              گروه شیمیایی (ستون‌های ۱ تا ۱۸)
-            </Text>
-          </View>
-          <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: draftFilters.group === 'all'
-                    ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                    : theme.colors.card,
-                  borderColor: draftFilters.group === 'all' ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                  borderWidth: draftFilters.group === 'all' ? 1.6 : 1,
-                },
-              ]}
-              onPress={() => setDraftFilters({ ...draftFilters, group: 'all' })}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  {
-                    color: draftFilters.group === 'all' ? theme.colors.primaryText : theme.colors.secondaryText,
-                    fontFamily: draftFilters.group === 'all' ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
-                  },
-                ]}
+          <View style={styles.sectionHeaderSpread}>
+            {renderSectionTitle('گروه شیمیایی (۱ تا ۱۸)', 'apps-outline')}
+            {draftFilters.group !== 'all' ? (
+              <Pressable
+                onPress={() =>
+                  setDraftFilters({ ...draftFilters, group: 'all' })
+                }
               >
-                همه گروه‌ها
-              </Text>
-            </TouchableOpacity>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.accent },
+                  ]}
+                >
+                  همه گروه‌ها
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          <View style={styles.groupGrid}>
             {GROUPS.map((g) => {
               const active = draftFilters.group === g;
               return (
-                <TouchableOpacity
+                <Pressable
                   key={g}
+                  onPress={() =>
+                    setDraftFilters({
+                      ...draftFilters,
+                      group: active ? 'all' : g,
+                    })
+                  }
                   style={[
-                    styles.chip,
+                    styles.groupCell,
                     {
                       backgroundColor: active
-                        ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                        : theme.colors.card,
-                      borderColor: active ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
+                        ? theme.colors.accentSoft
+                        : theme.colors.surface,
+                      borderColor: active
+                        ? theme.colors.accent
+                        : theme.colors.border,
                     },
                   ]}
-                  onPress={() => setDraftFilters({ ...draftFilters, group: g })}
                 >
                   <Text
                     style={[
-                      styles.chipText,
+                      theme.typography.atomicNumber,
                       {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
-                        fontFamily: active ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
+                        fontSize: 12,
+                        color: active
+                          ? theme.colors.accent
+                          : theme.colors.primaryText,
                       },
                     ]}
                   >
-                    گروه {toPersianDigits(g)}
+                    {g}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               );
             })}
           </View>
         </View>
 
-        {/* 7. Family Categories */}
+        {/* 7. Chemical Family Categories */}
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="color-palette-outline" size={15} color={theme.colors.oceanBlue} />
-            <Text
-              style={[
-                styles.sectionTitle,
-                {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianSemiBold,
-                },
-              ]}
-            >
-              خانواده‌های عناصر شیمیایی
-            </Text>
-          </View>
+          {renderSectionTitle(
+            'خانواده‌های شیمیایی',
+            'color-palette-outline',
+            theme.colors.oceanBlue
+          )}
           <View style={styles.chipsWrap}>
-            <TouchableOpacity
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: draftFilters.category === 'all'
-                    ? theme.isDark ? `${theme.colors.scientificGreen}30` : theme.colors.lightGreen
-                    : theme.colors.card,
-                  borderColor: draftFilters.category === 'all' ? theme.colors.scientificGreen : theme.colors.cardBorder,
-                  borderWidth: draftFilters.category === 'all' ? 1.6 : 1,
-                },
-              ]}
-              onPress={() => setDraftFilters({ ...draftFilters, category: 'all' })}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  {
-                    color: draftFilters.category === 'all' ? theme.colors.primaryText : theme.colors.secondaryText,
-                    fontFamily: draftFilters.category === 'all' ? theme.fontFamily.persianBold : theme.fontFamily.persianMedium,
-                  },
-                ]}
-              >
-                همه خانواده‌ها
-              </Text>
-            </TouchableOpacity>
-            {Object.entries(ELEMENT_CATEGORIES).map(([catKey, cat]) => {
-              const active = draftFilters.category === catKey;
-              return (
-                <TouchableOpacity
-                  key={catKey}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active
-                        ? `${cat.color}25`
-                        : theme.colors.card,
-                      borderColor: active ? cat.color : theme.colors.cardBorder,
-                      borderWidth: active ? 1.6 : 1,
-                    },
-                  ]}
-                  onPress={() =>
-                    setDraftFilters({ ...draftFilters, category: catKey as ElementCategory })
-                  }
-                >
-                  <View style={[styles.colorDot, { backgroundColor: cat.color }]} />
-                  <Text
-                    style={[
-                      styles.chipText,
-                      {
-                        color: active ? theme.colors.primaryText : theme.colors.secondaryText,
-                        fontFamily: active
-                          ? theme.fontFamily.persianBold
-                          : theme.fontFamily.persianMedium,
-                      },
-                    ]}
-                  >
-                    {cat.nameFa}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            <Chip
+              label="همه خانواده‌ها"
+              selected={draftFilters.category === 'all'}
+              onPress={() =>
+                setDraftFilters({ ...draftFilters, category: 'all' })
+              }
+            />
+            {Object.entries(ELEMENT_CATEGORIES).map(([catKey, cat]) => (
+              <Chip
+                key={catKey}
+                label={cat.nameFa}
+                color={cat.color}
+                selected={draftFilters.category === catKey}
+                onPress={() =>
+                  setDraftFilters({
+                    ...draftFilters,
+                    category:
+                      draftFilters.category === catKey
+                        ? 'all'
+                        : (catKey as ElementCategory),
+                  })
+                }
+              />
+            ))}
           </View>
         </View>
       </ScrollView>
 
-      {/* Floating Bottom Apply Button */}
+      {/* Bottom Apply Footer */}
       <View
         style={[
           styles.footerBar,
@@ -696,122 +570,140 @@ export default function FilterScreen() {
           },
         ]}
       >
-        <TouchableOpacity
-          style={[
-            styles.applyBtn,
-            {
-              backgroundColor: theme.colors.scientificGreen,
-            },
-          ]}
+        <Button
+          title={`مشاهده ${toPersianDigits(matchedCount)} عنصر`}
+          variant="primary"
+          size="lg"
           onPress={handleApply}
-          activeOpacity={theme.interactive.activeOpacity}
-          accessibilityRole="button"
+          icon={
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={18}
+              color={theme.colors.inverseText}
+            />
+          }
           accessibilityLabel={`مشاهده ${matchedCount} عنصر مطابق`}
-        >
-          <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
-          <Text
-            style={[
-              styles.applyBtnText,
-              { fontFamily: theme.fontFamily.persianBold },
-            ]}
-          >
-            مشاهده {toPersianDigits(matchedCount)} نتیجه
-          </Text>
-        </TouchableOpacity>
+        />
       </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  container: {
+    padding: 0,
+  },
+  topBar: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitleCol: {
-    alignItems: 'center',
-  },
-  headerTitle: {
-    fontSize: 14.5,
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    marginTop: 2,
+    paddingTop: 8,
+    marginBottom: 0,
   },
   resetBtn: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 4,
-  },
-  resetText: {
-    fontSize: 12,
   },
   scrollBody: {
     flex: 1,
   },
   scrollContent: {
     padding: 16,
-    paddingBottom: 24,
-    gap: 16,
+    paddingBottom: 28,
+    gap: 18,
   },
   sectionBlock: {
-    gap: 8,
+    gap: 10,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
+  },
+  sectionHeaderSpread: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   sectionTitle: {
+    fontSize: 13.5,
+  },
+  listCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  sortRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  sortRowStart: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  segmentedBar: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 4,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  segmentText: {
+    fontSize: 11.5,
+    textAlign: 'center',
+  },
+  periodStrip: {
+    flexDirection: 'row',
+    gap: 6,
+    direction: 'ltr',
+  },
+  numCell: {
+    flex: 1,
+    height: 40,
+    borderRadius: 9,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  numCellText: {
     fontSize: 13,
+  },
+  groupGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    direction: 'ltr',
+  },
+  groupCell: {
+    width: '15.2%',
+    flexGrow: 1,
+    minWidth: 44,
+    height: 38,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  colorDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    marginEnd: 6,
-  },
-  chipText: {
-    fontSize: 11.5,
+    gap: 8,
   },
   footerBar: {
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderTopWidth: 1,
   },
-  applyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 48,
-    borderRadius: 12,
-    gap: 8,
-  },
-  applyBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14.5,
-  },
 });
-

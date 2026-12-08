@@ -18,6 +18,7 @@ export interface ScreenContainerProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
   edges?: SafeAreaViewProps['edges'];
   withKeyboardAvoidance?: boolean;
+  showsVerticalScrollIndicator?: boolean;
 }
 
 export const ScreenContainer: React.FC<ScreenContainerProps> = ({
@@ -27,6 +28,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
   contentContainerStyle,
   edges = ['top', 'left', 'right', 'bottom'],
   withKeyboardAvoidance = false,
+  showsVerticalScrollIndicator = false,
 }) => {
   const theme = useTheme();
 
@@ -44,7 +46,7 @@ export const ScreenContainer: React.FC<ScreenContainerProps> = ({
         contentContainerStyle,
       ]}
       keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+      showsVerticalScrollIndicator={showsVerticalScrollIndicator}
       nestedScrollEnabled={true}
     >
       {children}
@@ -81,4 +83,3 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 });
-

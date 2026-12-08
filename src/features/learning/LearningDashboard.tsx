@@ -1,55 +1,118 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { LearningProgress, AchievementBadge } from '../../services/learningStorageService';
-import { useTheme } from '../../theme';
-import { toPersianDigits } from '../../utils/rtl';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Card } from '@/components';
+import {
+  AchievementBadge,
+  LearningProgress,
+} from '@/services/learningStorageService';
+import { useTheme } from '@/theme';
+import { toPersianDigits } from '@/utils/rtl';
 
 interface LearningDashboardProps {
   progress: LearningProgress;
 }
 
-export const LearningDashboard: React.FC<LearningDashboardProps> = ({ progress }) => {
+export const LearningDashboard: React.FC<LearningDashboardProps> = ({
+  progress,
+}) => {
   const theme = useTheme();
-  const [selectedAchievement, setSelectedAchievement] = useState<AchievementBadge | null>(null);
+  const [selectedAchievement, setSelectedAchievement] =
+    useState<AchievementBadge | null>(null);
 
   const accuracy =
     progress.totalQuestionsAnswered > 0
-      ? Math.round((progress.correctAnswers / progress.totalQuestionsAnswered) * 100)
+      ? Math.round(
+          (progress.correctAnswers / progress.totalQuestionsAnswered) * 100
+        )
       : 0;
 
-  const unlockedCount = progress.achievements.filter((a) => a.unlockedAt !== null).length;
+  const unlockedCount = progress.achievements.filter(
+    (a) => a.unlockedAt !== null
+  ).length;
   const totalAchievements = progress.achievements.length;
-  const progressRatio = Math.min(progress.knownCards.length / 118, 1);
+  const masteryRatio = Math.min(progress.knownCards.length / 118, 1);
+  const masteryPercent = Math.round(masteryRatio * 100);
+  const isNewLearner =
+    progress.totalQuizzes === 0 && progress.knownCards.length === 0;
+
+  const metrics: {
+    key: string;
+    label: string;
+    value: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    color: string;
+  }[] = [
+    {
+      key: 'streak',
+      label: 'پیوستگی مطالعه',
+      value: `${toPersianDigits(progress.currentStreakDays)} روز`,
+      icon: 'flame-outline',
+      color: theme.colors.goldenAccent,
+    },
+    {
+      key: 'quizzes',
+      label: 'آزمون‌های تکمیل‌شده',
+      value: toPersianDigits(progress.totalQuizzes),
+      icon: 'clipboard-outline',
+      color: theme.colors.oceanBlue,
+    },
+    {
+      key: 'accuracy',
+      label: 'میانگین دقت',
+      value:
+        progress.totalQuestionsAnswered > 0
+          ? `${toPersianDigits(accuracy)}٪`
+          : '—',
+      icon: 'checkmark-done-outline',
+      color: theme.colors.accent,
+    },
+    {
+      key: 'cards',
+      label: 'کارت‌های آموخته‌شده',
+      value: toPersianDigits(progress.knownCards.length),
+      icon: 'albums-outline',
+      color: theme.colors.purple,
+    },
+  ];
 
   return (
     <View style={styles.container}>
-      {/* Overview Progress Card */}
-      <View
-        style={[
-          styles.overviewCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.isDark ? theme.colors.border : 'rgba(38, 125, 104, 0.15)',
-          },
-        ]}
-      >
+      {/* Mastery Progress Overview */}
+      <Card variant="outlined" padding="lg">
         <View style={styles.overviewHeader}>
           <View style={styles.overviewTitleRow}>
             <View
               style={[
                 styles.overviewIconCircle,
-                { backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.25)' : theme.colors.lightGreen },
+                {
+                  backgroundColor: theme.colors.accentSoft,
+                  borderColor: theme.colors.accentBorder,
+                },
               ]}
             >
-              <Ionicons name="school" size={22} color={theme.colors.scientificGreen} />
+              <Ionicons
+                name="school-outline"
+                size={20}
+                color={theme.colors.accent}
+              />
             </View>
-            <View>
-              <Text style={[styles.overviewTitle, { color: theme.colors.primaryText }]}>
-                پیشرفت جامع یادگیری
+            <View style={styles.overviewCopy}>
+              <Text
+                style={[
+                  theme.typography.titleMedium,
+                  { color: theme.colors.primaryText, textAlign: 'right' },
+                ]}
+              >
+                تسلط بر ۱۱۸ عنصر
               </Text>
-              <Text style={[styles.overviewSubtitle, { color: theme.colors.secondaryText }]}>
-                {toPersianDigits(progress.knownCards.length)} از ۱۱۸ عنصر فراگرفته شده
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.secondaryText, textAlign: 'right' },
+                ]}
+              >
+                {toPersianDigits(progress.knownCards.length)} از ۱۱۸ عنصر ثبت شده
               </Text>
             </View>
           </View>
@@ -57,159 +120,148 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({ progress }
           <View
             style={[
               styles.percentPill,
-              { backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.2)' : theme.colors.lightGreen },
+              {
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accentBorder,
+              },
             ]}
           >
-            <Text style={[styles.percentPillText, { color: theme.colors.scientificGreen }]}>
-              {toPersianDigits(Math.round(progressRatio * 100))}٪
+            <Text
+              style={[
+                styles.percentPillText,
+                {
+                  color: theme.colors.accent,
+                  fontFamily: theme.fontFamily.persianBold,
+                },
+              ]}
+            >
+              {toPersianDigits(masteryPercent)}٪
             </Text>
           </View>
         </View>
 
-        {/* Visual Progress Bar */}
         <View
           style={[
             styles.progressBarTrack,
-            { backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : '#E2E8F0' },
+            { backgroundColor: theme.colors.surfaceSubtle },
           ]}
         >
           <View
             style={[
               styles.progressBarFill,
               {
-                width: `${Math.max(progressRatio * 100, 3)}%`,
-                backgroundColor: theme.colors.scientificGreen,
+                width: `${masteryPercent}%`,
+                backgroundColor: theme.colors.accent,
               },
             ]}
           />
         </View>
-      </View>
 
-      {/* 4 Core Learning Metrics Grid */}
-      <View style={styles.metricsGrid}>
-        {/* Streak */}
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
+        {isNewLearner ? (
           <View
             style={[
-              styles.iconCircle,
-              { backgroundColor: theme.isDark ? 'rgba(217, 119, 6, 0.18)' : '#FEF3C7' },
+              styles.onboardingBanner,
+              {
+                backgroundColor: theme.colors.surfaceSubtle,
+                borderColor: theme.colors.borderSubtle,
+              },
             ]}
           >
-            <Ionicons name="flame" size={20} color="#D97706" />
-          </View>
-          <Text style={[styles.metricValue, { color: theme.colors.primaryText }]}>
-            {toPersianDigits(progress.currentStreakDays)} روز
-          </Text>
-          <Text style={[styles.metricLabel, { color: theme.colors.secondaryText }]}>
-            پیوستگی مطالعه
-          </Text>
-        </View>
-
-        {/* Total Quizzes */}
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.iconCircle,
-              { backgroundColor: theme.isDark ? 'rgba(79, 70, 229, 0.18)' : '#E0E7FF' },
-            ]}
-          >
-            <Ionicons name="clipboard-outline" size={20} color="#4F46E5" />
-          </View>
-          <Text style={[styles.metricValue, { color: theme.colors.primaryText }]}>
-            {toPersianDigits(progress.totalQuizzes)}
-          </Text>
-          <Text style={[styles.metricLabel, { color: theme.colors.secondaryText }]}>
-            کوییزهای انجام‌شده
-          </Text>
-        </View>
-
-        {/* Accuracy */}
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.iconCircle,
-              { backgroundColor: theme.isDark ? 'rgba(5, 150, 105, 0.18)' : '#D1FAE5' },
-            ]}
-          >
-            <Ionicons name="checkmark-done-circle" size={20} color="#059669" />
-          </View>
-          <Text style={[styles.metricValue, { color: theme.colors.primaryText }]}>
-            {toPersianDigits(accuracy)}٪
-          </Text>
-          <Text style={[styles.metricLabel, { color: theme.colors.secondaryText }]}>
-            درصد درستی پاسخ‌ها
-          </Text>
-        </View>
-
-        {/* Flashcards */}
-        <View
-          style={[
-            styles.metricCard,
-            {
-              backgroundColor: theme.colors.surface,
-              borderColor: theme.colors.border,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.iconCircle,
-              { backgroundColor: theme.isDark ? 'rgba(219, 39, 119, 0.18)' : '#FCE7F3' },
-            ]}
-          >
-            <Ionicons name="albums" size={20} color="#DB2777" />
-          </View>
-          <Text style={[styles.metricValue, { color: theme.colors.primaryText }]}>
-            {toPersianDigits(progress.knownCards.length)}
-          </Text>
-          <Text style={[styles.metricLabel, { color: theme.colors.secondaryText }]}>
-            کارت‌های یادگرفته‌شده
-          </Text>
-        </View>
-      </View>
-
-      {/* Badges / Achievements Section */}
-      <View
-        style={[
-          styles.badgesCard,
-          {
-            backgroundColor: theme.colors.surface,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        <View style={styles.badgesHeader}>
-          <View style={styles.badgeHeaderRight}>
-            <Ionicons name="trophy-outline" size={18} color={theme.colors.forestGreen} />
-            <Text style={[styles.sectionTitle, { color: theme.colors.primaryText }]}>
-              نشان‌ها و افتخارات
+            <Ionicons
+              name="compass-outline"
+              size={15}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.caption,
+                { color: theme.colors.secondaryText, flex: 1, textAlign: 'right' },
+              ]}
+            >
+              اولین آزمون یا فلش‌کارت خود را شروع کنید تا آمار پیشرفت و نشان‌های شما ثبت شود.
             </Text>
           </View>
-          <Text style={[styles.badgeCounter, { color: theme.colors.secondaryText }]}>
+        ) : null}
+      </Card>
+
+      {/* 4 Telemetry Metrics */}
+      <View style={styles.metricsGrid}>
+        {metrics.map((m) => (
+          <View
+            key={m.key}
+            style={[
+              styles.metricCard,
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.metricHeader,
+              ]}
+            >
+              <View
+                style={[
+                  styles.iconCircle,
+                  {
+                    backgroundColor: `${m.color}1C`,
+                    borderColor: `${m.color}40`,
+                  },
+                ]}
+              >
+                <Ionicons name={m.icon} size={17} color={m.color} />
+              </View>
+              <Text
+                style={[
+                  styles.metricValue,
+                  {
+                    color: theme.colors.primaryText,
+                    fontFamily: theme.fontFamily.persianBold,
+                  },
+                ]}
+              >
+                {m.value}
+              </Text>
+            </View>
+            <Text
+              style={[
+                theme.typography.caption,
+                styles.metricLabel,
+                { color: theme.colors.secondaryText },
+              ]}
+            >
+              {m.label}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Achievements / Badges Section */}
+      <Card variant="outlined" padding="lg">
+        <View style={styles.badgesHeader}>
+          <View style={styles.badgeHeaderStart}>
+            <Ionicons
+              name="trophy-outline"
+              size={17}
+              color={theme.colors.goldenAccent}
+            />
+            <Text
+              style={[
+                theme.typography.titleMedium,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              نشان‌های علمی
+            </Text>
+          </View>
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.secondaryText },
+            ]}
+          >
             {toPersianDigits(unlockedCount)} از {toPersianDigits(totalAchievements)} باز شده
           </Text>
         </View>
@@ -219,54 +271,57 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({ progress }
             const isUnlocked = ach.unlockedAt !== null;
             const isSelected = selectedAchievement?.id === ach.id;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={ach.id}
-                style={[
+                onPress={() => setSelectedAchievement(isSelected ? null : ach)}
+                style={({ pressed }) => [
                   styles.badgeItem,
                   !isUnlocked && styles.badgeItemLocked,
-                  isSelected && styles.badgeItemSelected,
+                  pressed && { opacity: 0.8 },
                 ]}
-                activeOpacity={0.7}
-                onPress={() => setSelectedAchievement(isSelected ? null : ach)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`${ach.titleFa}، ${isUnlocked ? 'کسب شده' : 'قفل شده'}`}
               >
                 <View
                   style={[
                     styles.badgeIconBox,
-                    isUnlocked
-                      ? [
-                          styles.badgeIconUnlocked,
-                          {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(38, 125, 104, 0.25)'
-                              : theme.colors.lightGreen,
-                            borderColor: theme.colors.scientificGreen,
-                          },
-                        ]
-                      : [
-                          styles.badgeIconLocked,
-                          {
-                            backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.05)' : '#F1F5F9',
-                            borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.12)' : '#CBD5E1',
-                          },
-                        ],
+                    {
+                      backgroundColor: isUnlocked
+                        ? theme.colors.accentSoft
+                        : theme.colors.surfaceSubtle,
+                      borderColor: isSelected
+                        ? theme.colors.goldenAccent
+                        : isUnlocked
+                        ? theme.colors.accentBorder
+                        : theme.colors.border,
+                    },
                   ]}
                 >
                   <Ionicons
-                    name={ach.icon as any}
-                    size={22}
+                    name={ach.icon as keyof typeof Ionicons.glyphMap}
+                    size={20}
                     color={
-                      isUnlocked
-                        ? theme.colors.scientificGreen
-                        : theme.isDark
-                        ? '#64748B'
-                        : '#94A3B8'
+                      isUnlocked ? theme.colors.accent : theme.colors.mutedText
                     }
                   />
-                  {isUnlocked && (
-                    <View style={styles.unlockedDot}>
-                      <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+                  {isUnlocked ? (
+                    <View
+                      style={[
+                        styles.unlockedDot,
+                        {
+                          backgroundColor: theme.colors.accent,
+                          borderColor: theme.colors.surface,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name="checkmark"
+                        size={9}
+                        color={theme.colors.inverseText}
+                      />
                     </View>
-                  )}
+                  ) : null}
                 </View>
                 <Text
                   style={[
@@ -274,59 +329,77 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({ progress }
                     {
                       color: isUnlocked
                         ? theme.colors.primaryText
-                        : theme.isDark
-                        ? '#64748B'
-                        : '#94A3B8',
+                        : theme.colors.mutedText,
+                      fontFamily: theme.fontFamily.persianMedium,
                     },
                   ]}
                   numberOfLines={1}
                 >
                   {ach.titleFa}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </View>
 
-        {/* Selected Achievement Detail Sheet/Preview */}
-        {selectedAchievement && (
+        {selectedAchievement ? (
           <View
             style={[
               styles.achievementDetailBox,
               {
-                backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.12)' : '#F0F9F5',
-                borderColor: theme.isDark ? 'rgba(38, 125, 104, 0.3)' : 'rgba(38, 125, 104, 0.25)',
+                backgroundColor: theme.colors.surfaceSubtle,
+                borderColor: selectedAchievement.unlockedAt
+                  ? theme.colors.accentBorder
+                  : theme.colors.border,
               },
             ]}
           >
             <View style={styles.detailHeader}>
               <Ionicons
-                name={selectedAchievement.unlockedAt ? 'ribbon' : 'lock-closed'}
-                size={16}
-                color={selectedAchievement.unlockedAt ? theme.colors.scientificGreen : '#94A3B8'}
+                name={
+                  selectedAchievement.unlockedAt
+                    ? 'ribbon-outline'
+                    : 'lock-closed-outline'
+                }
+                size={15}
+                color={
+                  selectedAchievement.unlockedAt
+                    ? theme.colors.accent
+                    : theme.colors.mutedText
+                }
               />
-              <Text style={[styles.detailTitle, { color: theme.colors.primaryText }]}>
+              <Text
+                style={[
+                  theme.typography.subtitle,
+                  { color: theme.colors.primaryText, flex: 1, textAlign: 'right' },
+                ]}
+              >
                 {selectedAchievement.titleFa}
               </Text>
               <Text
                 style={[
-                  styles.detailStatus,
+                  theme.typography.caption,
                   {
                     color: selectedAchievement.unlockedAt
-                      ? theme.colors.scientificGreen
-                      : '#94A3B8',
+                      ? theme.colors.accent
+                      : theme.colors.mutedText,
                   },
                 ]}
               >
                 {selectedAchievement.unlockedAt ? 'کسب شده' : 'قفل شده'}
               </Text>
             </View>
-            <Text style={[styles.detailDesc, { color: theme.colors.secondaryText }]}>
+            <Text
+              style={[
+                theme.typography.bodySmall,
+                { color: theme.colors.secondaryText, textAlign: 'right' },
+              ]}
+            >
               {selectedAchievement.descriptionFa}
             </Text>
           </View>
-        )}
-      </View>
+        ) : null}
+      </Card>
     </View>
   );
 };
@@ -336,21 +409,11 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 8,
   },
-  overviewCard: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
-  },
   overviewHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   overviewTitleRow: {
     flexDirection: 'row',
@@ -358,39 +421,44 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
+  overviewCopy: {
+    flex: 1,
+  },
   overviewIconCircle: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  overviewTitle: {
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  overviewSubtitle: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 2,
   },
   percentPill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 20,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   percentPillText: {
     fontSize: 12,
-    fontFamily: 'Vazirmatn-Bold',
   },
   progressBarTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 7,
+    borderRadius: 999,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 999,
+  },
+  onboardingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
   },
   metricsGrid: {
     flexDirection: 'row',
@@ -399,43 +467,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   metricCard: {
-    width: '48.5%',
+    width: '48.7%',
     borderRadius: 12,
     padding: 12,
-    alignItems: 'center',
     borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
+    gap: 6,
+  },
+  metricHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 6,
   },
   metricValue: {
-    fontSize: 16.5,
-    fontFamily: 'Vazirmatn-Bold',
+    fontSize: 17,
   },
   metricLabel: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 2,
-  },
-  badgesCard: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    textAlign: 'right',
   },
   badgesHeader: {
     flexDirection: 'row',
@@ -443,18 +498,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  badgeHeaderRight: {
+  badgeHeaderStart: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  badgeCounter: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Medium',
   },
   badgesRow: {
     flexDirection: 'row',
@@ -465,68 +512,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     paddingVertical: 4,
-    borderRadius: 8,
   },
   badgeItemLocked: {
     opacity: 0.65,
   },
-  badgeItemSelected: {
-    transform: [{ scale: 1.05 }],
-  },
   badgeIconBox: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    marginBottom: 4,
+    borderWidth: 1.25,
+    marginBottom: 5,
     position: 'relative',
   },
-  badgeIconUnlocked: {},
-  badgeIconLocked: {},
   unlockedDot: {
     position: 'absolute',
-    bottom: -2,
-    right: -2,
+    bottom: -3,
+    right: -3,
     width: 15,
     height: 15,
     borderRadius: 8,
-    backgroundColor: '#059669',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
   },
   badgeTitle: {
     fontSize: 9.5,
-    fontFamily: 'Vazirmatn-Medium',
     textAlign: 'center',
   },
   achievementDetailBox: {
     marginTop: 12,
-    padding: 10,
+    padding: 11,
     borderRadius: 10,
     borderWidth: 1,
+    gap: 4,
   },
   detailHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 4,
-  },
-  detailTitle: {
-    fontSize: 12,
-    fontFamily: 'Vazirmatn-Bold',
-    flex: 1,
-  },
-  detailStatus: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Medium',
-  },
-  detailDesc: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 18,
   },
 });

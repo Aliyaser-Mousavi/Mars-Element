@@ -1,6 +1,5 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
 import { useTheme } from '@/theme';
 import { ElementCategory } from '@/types';
@@ -18,90 +17,87 @@ export const PeriodicLegend: React.FC<PeriodicLegendProps> = ({
   elementCountsByCategory,
 }) => {
   const theme = useTheme();
+  const isAllSelected = selectedCategory === null;
+
+  const totalCount = Object.values(elementCountsByCategory).reduce(
+    (sum, n) => sum + n,
+    0
+  );
 
   return (
     <View style={styles.container}>
-      {/* Header Row: Title & Optional Clear Filter Action */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerTitleRow}>
-          <Ionicons
-            name="color-filter-outline"
-            size={14}
-            color={theme.colors.scientificGreen}
-          />
-          <Text
-            style={[
-              styles.headerTitle,
-              {
-                color: theme.colors.primaryText,
-                fontFamily: theme.fontFamily.persianSemiBold,
-              },
-            ]}
-          >
-            خانواده‌های شیمیایی
-          </Text>
-        </View>
-
-        {selectedCategory ? (
-          <TouchableOpacity
-            onPress={() => onSelectCategory(null)}
-            style={[
-              styles.clearBtn,
-              {
-                backgroundColor: theme.isDark ? `${theme.colors.scientificGreen}20` : theme.colors.lightGreen,
-              },
-            ]}
-            activeOpacity={theme.interactive.activeOpacity}
-            accessibilityRole="button"
-            accessibilityLabel="پاک کردن فیلتر و نمایش همه عناصر"
-          >
-            <Ionicons
-              name="close-circle-outline"
-              size={13}
-              color={theme.colors.scientificGreen}
-            />
-            <Text
-              style={[
-                styles.clearBtnText,
-                {
-                  color: theme.colors.scientificGreen,
-                  fontFamily: theme.fontFamily.persianBold,
-                },
-              ]}
-            >
-              نمایش همه ({toPersianDigits(118)})
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      {/* Horizontal Scrollable Category Chips */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         nestedScrollEnabled={true}
         contentContainerStyle={styles.scrollList}
       >
+        {/* All Elements Reset Pill */}
+        <Pressable
+          onPress={() => onSelectCategory(null)}
+          style={({ pressed }) => [
+            styles.chip,
+            {
+              backgroundColor: isAllSelected
+                ? theme.colors.accentSoft
+                : theme.colors.surface,
+              borderColor: isAllSelected
+                ? theme.colors.accentBorder
+                : theme.colors.border,
+              borderWidth: isAllSelected ? 1.25 : 1,
+            },
+            pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isAllSelected }}
+          accessibilityLabel={`نمایش همه ${totalCount} عنصر`}
+        >
+          <Text
+            style={[
+              styles.chipText,
+              {
+                color: isAllSelected ? theme.colors.accent : theme.colors.secondaryText,
+                fontFamily: isAllSelected
+                  ? theme.fontFamily.persianBold
+                  : theme.fontFamily.persianMedium,
+              },
+            ]}
+          >
+            همه
+          </Text>
+          <Text
+            style={[
+              styles.countText,
+              {
+                color: isAllSelected ? theme.colors.accent : theme.colors.mutedText,
+                fontFamily: theme.fontFamily.persianMedium,
+              },
+            ]}
+          >
+            {toPersianDigits(totalCount)}
+          </Text>
+        </Pressable>
+
+        {/* Category Filter Pills */}
         {Object.values(ELEMENT_CATEGORIES).map((cat) => {
           const isSelected = selectedCategory === cat.id;
           const count = elementCountsByCategory[cat.id] ?? 0;
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={cat.id}
               onPress={() => onSelectCategory(isSelected ? null : cat.id)}
-              style={[
+              style={({ pressed }) => [
                 styles.chip,
                 {
                   backgroundColor: isSelected
-                    ? `${cat.color}22`
-                    : theme.colors.card,
-                  borderColor: isSelected ? cat.color : theme.colors.cardBorder,
-                  borderWidth: isSelected ? 1.6 : 1,
-                  borderRadius: theme.borderRadius.full,
+                    ? `${cat.color}24`
+                    : theme.colors.surface,
+                  borderColor: isSelected ? cat.color : theme.colors.border,
+                  borderWidth: isSelected ? 1.25 : 1,
                 },
+                pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] },
               ]}
-              activeOpacity={theme.interactive.activeOpacity}
               accessibilityRole="button"
               accessibilityLabel={`${cat.nameFa}، ${count} عنصر`}
               accessibilityState={{ selected: isSelected }}
@@ -111,7 +107,9 @@ export const PeriodicLegend: React.FC<PeriodicLegendProps> = ({
                 style={[
                   styles.chipText,
                   {
-                    color: isSelected ? theme.colors.primaryText : theme.colors.secondaryText,
+                    color: isSelected
+                      ? theme.colors.primaryText
+                      : theme.colors.secondaryText,
                     fontFamily: isSelected
                       ? theme.fontFamily.persianBold
                       : theme.fontFamily.persianMedium,
@@ -120,29 +118,18 @@ export const PeriodicLegend: React.FC<PeriodicLegendProps> = ({
               >
                 {cat.nameFa}
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.countBadge,
+                  styles.countText,
                   {
-                    backgroundColor: isSelected
-                      ? `${cat.color}35`
-                      : theme.isDark ? theme.colors.surfaceElevated : theme.colors.surfaceMuted,
+                    color: isSelected ? cat.color : theme.colors.mutedText,
+                    fontFamily: theme.fontFamily.persianMedium,
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.countBadgeText,
-                    {
-                      color: isSelected ? cat.color : theme.colors.secondaryText,
-                      fontFamily: theme.fontFamily.persianRegular,
-                    },
-                  ]}
-                >
-                  {toPersianDigits(count)}
-                </Text>
-              </View>
-            </TouchableOpacity>
+                {toPersianDigits(count)}
+              </Text>
+            </Pressable>
           );
         })}
       </ScrollView>
@@ -152,65 +139,34 @@ export const PeriodicLegend: React.FC<PeriodicLegendProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 4,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-    paddingHorizontal: 16,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  headerTitle: {
-    fontSize: 12,
-    lineHeight: 16,
-  },
-  clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 12,
-  },
-  clearBtnText: {
-    fontSize: 10.5,
+    paddingVertical: 4,
   },
   scrollList: {
     flexDirection: 'row',
     gap: 6,
     paddingHorizontal: 16,
-    paddingBottom: 2,
+    alignItems: 'center',
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 5,
-    minHeight: 30,
+    minHeight: 32,
+    borderRadius: 999,
+    gap: 6,
   },
   dot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    marginEnd: 5,
   },
   chipText: {
     fontSize: 11,
     lineHeight: 15,
   },
-  countBadge: {
-    marginStart: 5,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  countBadgeText: {
-    fontSize: 9.5,
+  countText: {
+    fontSize: 10,
+    lineHeight: 14,
   },
 });

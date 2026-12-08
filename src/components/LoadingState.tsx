@@ -22,7 +22,17 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
 
   return (
     <View style={[styles.container, style]}>
-      <ActivityIndicator size="large" color={theme.colors.scientificGreen} />
+      <View
+        style={[
+          styles.spinnerRing,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
+        ]}
+      >
+        <ActivityIndicator size="large" color={theme.colors.accent} />
+      </View>
       {message ? (
         <Text
           style={[
@@ -45,8 +55,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
+  spinnerRing: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   message: {
     textAlign: 'center',
   },
 });
-

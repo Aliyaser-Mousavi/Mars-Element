@@ -1,58 +1,126 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   FlatList,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { EmptyState, ScreenContainer } from '../components';
-import { CATEGORY_COLOR_MAP } from '../constants/colors';
-import { ELEMENT_CATEGORIES } from '../constants/element-categories';
-import { ComparisonTable } from '../features/personal';
-import { SearchResultCard } from '../features/search/SearchResultCard';
-import { elementRepository } from '../services/elementService';
-import { favoritesStorage } from '../services/favoritesService';
-import { historyStorage } from '../services/historyService';
-import { useTheme } from '../theme';
-import { ChemicalElement, ElementCategory } from '../types/element';
-import { toPersianDigits } from '../utils/rtl';
+import {
+  AppTopBar,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ScreenContainer,
+} from '@/components';
+import { CATEGORY_COLOR_MAP } from '@/constants/colors';
+import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
+import { ComparisonTable, ElementPickerModal } from '@/features/personal';
+import { SearchResultCard } from '@/features/search/SearchResultCard';
+import { elementRepository } from '@/services/elementService';
+import { favoritesStorage } from '@/services/favoritesService';
+import { historyStorage } from '@/services/historyService';
+import {
+  AchievementBadge,
+  INITIAL_ACHIEVEMENTS,
+  LearningProgress,
+  learningProgressStorage,
+} from '@/services/learningStorageService';
+import { useTheme } from '@/theme';
+import { ChemicalElement, ElementCategory } from '@/types/element';
+import { ltrStyle, toPersianDigits } from '@/utils/rtl';
 
-type StudyTab = 'favorites' | 'history' | 'compare';
+type StudyTab = 'favorites' | 'history' | 'compare' | 'progress';
 
 const SUGGESTED_COMPARE_ATOMIC_NUMBERS = [1, 6, 8, 26, 79, 92]; // H, C, O, Fe, Au, U
+
+const ACHIEVEMENT_ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
+  'first-quiz': 'flame-outline',
+  'streak-3': 'sparkles-outline',
+  'quiz-master-10': 'trophy-outline',
+  'accuracy-90': 'ribbon-outline',
+  'flashcards-20': 'albums-outline',
+};
+
+const EMPTY_PROGRESS: LearningProgress = {
+  totalQuizzes: 0,
+  totalQuestionsAnswered: 0,
+  correctAnswers: 0,
+  currentStreakDays: 0,
+  lastStudyDate: '',
+  flashcardsReviewed: 0,
+  knownCards: [],
+  achievements: INITIAL_ACHIEVEMENTS,
+};
+
+function getAchievementIcon(
+  badge: AchievementBadge
+): keyof typeof Ionicons.glyphMap {
+  return ACHIEVEMENT_ICON_MAP[badge.id] ?? 'medal-outline';
+}
 
 export default function PersonalStudyScreen() {
   const router = useRouter();
   const theme = useTheme();
 
   const [activeTab, setActiveTab] = useState<StudyTab>('favorites');
-
-  // Favorites & History states
   const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
   const [historyIds, setHistoryIds] = useState<number[]>([]);
-  const [selectedFamily, setSelectedFamily] = useState<ElementCategory | 'all'>('all');
+  const [learningProgress, setLearningProgress] =
+    useState<LearningProgress>(EMPTY_PROGRESS);
+  const [selectedFamily, setSelectedFamily] = useState<ElementCategory | 'all'>(
+    'all'
+  );
+  const [compareIds, setCompareIds] = useState<number[]>([1, 6, 8]);
+  const [isPickerVisible, setIsPickerVisible] = useState(false);
 
-  // Element Comparison state (up to 3 elements)
-  const [compareIds, setCompareIds] = useState<number[]>([1, 6, 8]); // Default: H, C, O
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const hasLoadedOnceRef = useRef(false);
 
-  // Load data on mount
-  const loadData = async () => {
-    const favs = await favoritesStorage.getFavorites();
-    const hists = await historyStorage.getHistory();
-    setFavoriteIds(favs);
-    setHistoryIds(hists);
-  };
+  const loadData = useCallback(async (forceSpinner = false) => {
+    if (!hasLoadedOnceRef.current || forceSpinner) {
+      setIsLoading(true);
+    }
+    setLoadError(null);
 
-  useEffect(() => {
-    loadData();
+    try {
+      const [favs, hists, progress] = await Promise.all([
+        favoritesStorage.getFavorites(),
+        historyStorage.getHistory(),
+        learningProgressStorage.getProgress(),
+      ]);
+      setFavoriteIds(favs);
+      setHistoryIds(hists);
+      setLearningProgress(progress);
+      hasLoadedOnceRef.current = true;
+    } catch {
+      setLoadError('دریافت اطلاعات مطالعه با خطا مواجه شد.');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  // Map IDs to ChemicalElement records
+  useFocusEffect(
+    useCallback(() => {
+      loadData(false);
+    }, [loadData])
+  );
+
+  const navigateToElement = (atomicNumber: number) => {
+    router.push({
+      pathname: '/element/[id]',
+      params: { id: String(atomicNumber) },
+    });
+  };
+
   const favoriteElements = useMemo(() => {
     let list = favoriteIds
       .map((id) => elementRepository.getByAtomicNumber(id))
@@ -76,30 +144,57 @@ export default function PersonalStudyScreen() {
       .filter((el): el is ChemicalElement => el !== null);
   }, [compareIds]);
 
-  // Family counts in favorites
   const familyCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     favoriteIds.forEach((id) => {
       const el = elementRepository.getByAtomicNumber(id);
       if (el) {
-        counts[el.classification.category] = (counts[el.classification.category] || 0) + 1;
+        counts[el.classification.category] =
+          (counts[el.classification.category] || 0) + 1;
       }
     });
     return counts;
   }, [favoriteIds]);
 
+  const accuracyPercent = useMemo(() => {
+    if (learningProgress.totalQuestionsAnswered <= 0) return 0;
+    return Math.round(
+      (learningProgress.correctAnswers /
+        learningProgress.totalQuestionsAnswered) *
+        100
+    );
+  }, [
+    learningProgress.correctAnswers,
+    learningProgress.totalQuestionsAnswered,
+  ]);
+
+  const unlockedAchievementsCount = useMemo(
+    () =>
+      learningProgress.achievements.filter((a) => a.unlockedAt !== null).length,
+    [learningProgress.achievements]
+  );
+
+  const masteryPercent = Math.min(
+    100,
+    Math.round((learningProgress.knownCards.length / 118) * 100)
+  );
+
   const handleClearHistory = () => {
-    Alert.alert('پاک‌کردن تاریخچه', 'آیا از پاک کردن کامل تاریخچه مشاهده اطمینان دارید؟', [
-      { text: 'انصراف', style: 'cancel' },
-      {
-        text: 'پاک کردن',
-        style: 'destructive',
-        onPress: async () => {
-          await historyStorage.clearHistory();
-          setHistoryIds([]);
+    Alert.alert(
+      'پاک‌کردن تاریخچه',
+      'آیا از پاک کردن کامل تاریخچه مشاهده اطمینان دارید؟',
+      [
+        { text: 'انصراف', style: 'cancel' },
+        {
+          text: 'پاک کردن',
+          style: 'destructive',
+          onPress: async () => {
+            await historyStorage.clearHistory();
+            setHistoryIds([]);
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   const handleRemoveCompareElement = (atomicNumber: number) => {
@@ -110,650 +205,1072 @@ export default function PersonalStudyScreen() {
     setCompareIds((prev) => prev.filter((id) => id !== atomicNumber));
   };
 
-  const handleAddCompareQuick = (atomicNumber: number) => {
+  const handleAddCompareElement = (atomicNumber: number) => {
     if (compareIds.includes(atomicNumber)) return;
     if (compareIds.length >= 3) {
-      Alert.alert('ظرفیت مقایسه', 'حداکثر می‌توانید ۳ عنصر را همزمان با یکدیگر مقایسه کنید.');
+      Alert.alert(
+        'ظرفیت مقایسه',
+        'حداکثر می‌توانید ۳ عنصر را همزمان مقایسه کنید.'
+      );
       return;
     }
     setCompareIds((prev) => [...prev, atomicNumber]);
+    setIsPickerVisible(false);
   };
 
+  const openPickerForCompare = () => {
+    if (compareIds.length >= 3) {
+      Alert.alert(
+        'ظرفیت مقایسه تکمیل است',
+        'ابتدا یکی از ۳ عنصر فعلی را حذف کنید تا جایگاه خالی شود.'
+      );
+      return;
+    }
+    setIsPickerVisible(true);
+  };
+
+  const tabs: Array<{
+    id: StudyTab;
+    label: string;
+    icon: keyof typeof Ionicons.glyphMap;
+  }> = [
+    {
+      id: 'favorites',
+      label: `نشان‌ها (${toPersianDigits(favoriteIds.length)})`,
+      icon: 'heart-outline',
+    },
+    {
+      id: 'history',
+      label: `تاریخچه (${toPersianDigits(historyIds.length)})`,
+      icon: 'time-outline',
+    },
+    {
+      id: 'compare',
+      label: `مقایسه (${toPersianDigits(compareIds.length)})`,
+      icon: 'git-compare-outline',
+    },
+    {
+      id: 'progress',
+      label: 'دستاوردها',
+      icon: 'trophy-outline',
+    },
+  ];
+
+  const isScrollableTab = activeTab === 'compare' || activeTab === 'progress';
+
   return (
-    <ScreenContainer scrollable={activeTab === 'compare'}>
-      {/* Top Header Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={[
-            styles.backBtn,
-            {
-              backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.lightGreen,
-              borderColor: theme.colors.border,
-            },
-          ]}
-          onPress={() => router.replace('/')}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name="arrow-forward-outline"
-            size={16}
-            color={theme.colors.forestGreen}
-          />
-          <Text style={[styles.backText, { color: theme.colors.forestGreen }]}>
-            جدول تناوبی
-          </Text>
-        </TouchableOpacity>
+    <ScreenContainer scrollable={!isLoading && !loadError && isScrollableTab}>
+      <AppTopBar
+        title="میز شخصی مطالعه"
+        subtitle="نشان‌شده‌ها، تاریخچه، مقایسه علمی و دستاوردها"
+        onBack={() => router.replace('/')}
+        backLabel="جدول"
+      />
 
-        <View style={styles.titleWrap}>
-          <Text style={[styles.screenTitle, { color: theme.colors.primaryText }]}>
-            میز مطالعه و مقایسه
-          </Text>
-          <Text style={[styles.screenSubtitle, { color: theme.colors.secondaryText }]}>
-            نشان‌شده‌ها، سوابق و مقایسه چندگانه
-          </Text>
-        </View>
-
-        <View style={{ width: 40 }} />
-      </View>
-
-      {/* 3-Tab Segment Navigation */}
-      <View
-        style={[
-          styles.tabsRow,
-          {
-            backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.05)' : '#F1F5F9',
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
-        {/* Tab 1: Favorites */}
-        <TouchableOpacity
-          style={[
-            styles.tabBtn,
-            activeTab === 'favorites' && [
-              styles.tabBtnActive,
-              { backgroundColor: theme.colors.scientificGreen },
-            ],
-          ]}
-          activeOpacity={0.75}
-          onPress={() => setActiveTab('favorites')}
-        >
-          <Ionicons
-            name={activeTab === 'favorites' ? 'heart' : 'heart-outline'}
-            size={16}
-            color={activeTab === 'favorites' ? '#FFFFFF' : theme.colors.forestGreen}
-          />
-          <Text
-            style={[
-              styles.tabBtnText,
-              { color: activeTab === 'favorites' ? '#FFFFFF' : theme.colors.primaryText },
-            ]}
+      {isLoading ? (
+        <LoadingState message="در حال بارگذاری فضای مطالعه شخصی..." />
+      ) : loadError ? (
+        <ErrorState message={loadError} onRetry={() => loadData(true)} />
+      ) : (
+        <>
+          {/* Segmented Navigation Bar */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.tabsScroll}
+            contentContainerStyle={styles.tabsRow}
           >
-            نشان‌شده‌ها ({toPersianDigits(favoriteIds.length)})
-          </Text>
-        </TouchableOpacity>
-
-        {/* Tab 2: History */}
-        <TouchableOpacity
-          style={[
-            styles.tabBtn,
-            activeTab === 'history' && [
-              styles.tabBtnActive,
-              { backgroundColor: theme.colors.scientificGreen },
-            ],
-          ]}
-          activeOpacity={0.75}
-          onPress={() => setActiveTab('history')}
-        >
-          <Ionicons
-            name={activeTab === 'history' ? 'time' : 'time-outline'}
-            size={16}
-            color={activeTab === 'history' ? '#FFFFFF' : theme.colors.forestGreen}
-          />
-          <Text
-            style={[
-              styles.tabBtnText,
-              { color: activeTab === 'history' ? '#FFFFFF' : theme.colors.primaryText },
-            ]}
-          >
-            تاریخچه ({toPersianDigits(historyIds.length)})
-          </Text>
-        </TouchableOpacity>
-
-        {/* Tab 3: Compare */}
-        <TouchableOpacity
-          style={[
-            styles.tabBtn,
-            activeTab === 'compare' && [
-              styles.tabBtnActive,
-              { backgroundColor: theme.colors.scientificGreen },
-            ],
-          ]}
-          activeOpacity={0.75}
-          onPress={() => setActiveTab('compare')}
-        >
-          <Ionicons
-            name="git-compare-outline"
-            size={16}
-            color={activeTab === 'compare' ? '#FFFFFF' : theme.colors.forestGreen}
-          />
-          <Text
-            style={[
-              styles.tabBtnText,
-              { color: activeTab === 'compare' ? '#FFFFFF' : theme.colors.primaryText },
-            ]}
-          >
-            مقایسه ({toPersianDigits(compareIds.length)})
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* TAB 1: Favorites */}
-      {activeTab === 'favorites' && (
-        <View style={styles.tabContent}>
-          {/* Family Category Filter Chips if favorites exist */}
-          {favoriteIds.length > 0 && (
-            <View style={styles.filterSection}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.familyFilterScroll}
-              >
-                {/* 'All' Chip */}
-                <TouchableOpacity
-                  style={[
-                    styles.familyChip,
-                    selectedFamily === 'all'
-                      ? [styles.familyChipActive, { backgroundColor: theme.colors.scientificGreen }]
-                      : {
-                          backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#F0F4F2',
-                          borderColor: theme.colors.border,
-                        },
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <Pressable
+                  key={tab.id}
+                  onPress={() => setActiveTab(tab.id)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  style={({ pressed }) => [
+                    styles.tabBtn,
+                    {
+                      backgroundColor: active
+                        ? theme.colors.accent
+                        : theme.colors.surface,
+                      borderColor: active
+                        ? theme.colors.accent
+                        : theme.colors.border,
+                    },
+                    pressed && { opacity: 0.85 },
                   ]}
-                  activeOpacity={0.7}
-                  onPress={() => setSelectedFamily('all')}
                 >
+                  <Ionicons
+                    name={tab.icon}
+                    size={15}
+                    color={
+                      active
+                        ? theme.colors.inverseText
+                        : theme.colors.secondaryText
+                    }
+                  />
                   <Text
                     style={[
-                      styles.familyChipText,
-                      { color: selectedFamily === 'all' ? '#FFFFFF' : theme.colors.primaryText },
+                      styles.tabBtnText,
+                      {
+                        color: active
+                          ? theme.colors.inverseText
+                          : theme.colors.primaryText,
+                        fontFamily: active
+                          ? theme.fontFamily.persianBold
+                          : theme.fontFamily.persianSemiBold,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* TAB 1: Favorites */}
+          {activeTab === 'favorites' && (
+            <View style={styles.tabContent}>
+              {favoriteIds.length > 0 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.filterScrollContainer}
+                  contentContainerStyle={styles.familyFilterScroll}
+                >
+                  <Chip
+                    label="همه"
+                    count={favoriteIds.length}
+                    selected={selectedFamily === 'all'}
+                    onPress={() => setSelectedFamily('all')}
+                    size="sm"
+                  />
+
+                  {Object.entries(ELEMENT_CATEGORIES).map(([catKey, meta]) => {
+                    const count = familyCounts[catKey] || 0;
+                    if (count === 0) return null;
+                    const cat = catKey as ElementCategory;
+                    const catColor =
+                      CATEGORY_COLOR_MAP[cat] || theme.colors.accent;
+                    return (
+                      <Chip
+                        key={catKey}
+                        label={meta.nameFa}
+                        count={count}
+                        color={catColor}
+                        selected={selectedFamily === cat}
+                        onPress={() => setSelectedFamily(cat)}
+                        size="sm"
+                      />
+                    );
+                  })}
+                </ScrollView>
+              )}
+
+              <FlatList
+                data={favoriteElements}
+                keyExtractor={(item) => String(item.identity.atomicNumber)}
+                renderItem={({ item }) => (
+                  <SearchResultCard
+                    item={{ element: item, matchedBy: 'nameFa' }}
+                    onPress={() =>
+                      navigateToElement(item.identity.atomicNumber)
+                    }
+                  />
+                )}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.listContent}
+                ListEmptyComponent={
+                  <EmptyState
+                    iconName="heart-outline"
+                    title={
+                      favoriteIds.length > 0
+                        ? 'عنصری در این خانواده نیست'
+                        : 'علاقه‌مندی ثبت نشده است'
+                    }
+                    message={
+                      favoriteIds.length > 0
+                        ? 'فیلتر دسته را تغییر دهید تا سایر عناصر نشان‌شده نمایش داده شوند.'
+                        : 'برای ذخیره عناصر در این بخش، در صفحه جزئیات هر عنصر روی آیکون قلب ضربه بزنید.'
+                    }
+                    actionTitle={
+                      favoriteIds.length > 0 ? 'نمایش همه' : 'مشاهده جدول تناوبی'
+                    }
+                    onAction={
+                      favoriteIds.length > 0
+                        ? () => setSelectedFamily('all')
+                        : () => router.replace('/')
+                    }
+                  />
+                }
+              />
+            </View>
+          )}
+
+          {/* TAB 2: Recently Viewed History */}
+          {activeTab === 'history' && (
+            <View style={styles.tabContent}>
+              {historyIds.length > 0 && (
+                <View style={styles.historyHeaderRow}>
+                  <View style={styles.historyCountBadge}>
+                    <Ionicons
+                      name="time-outline"
+                      size={14}
+                      color={theme.colors.accent}
+                    />
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.secondaryText },
+                      ]}
+                    >
+                      {toPersianDigits(historyIds.length)} عنصر اخیراً
+                      مشاهده‌شده
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    onPress={handleClearHistory}
+                    accessibilityRole="button"
+                    accessibilityLabel="پاک کردن تاریخچه"
+                    style={({ pressed }) => [
+                      styles.clearBtn,
+                      {
+                        backgroundColor: theme.colors.semantic.errorSoft,
+                        borderColor: `${theme.colors.semantic.error}55`,
+                      },
+                      pressed && { opacity: 0.78 },
                     ]}
                   >
-                    همه ({toPersianDigits(favoriteIds.length)})
-                  </Text>
-                </TouchableOpacity>
-
-                {/* Individual Categories */}
-                {Object.entries(ELEMENT_CATEGORIES).map(([catKey, meta]) => {
-                  const count = familyCounts[catKey] || 0;
-                  if (count === 0) return null; // Only show categories present in user's favorites
-
-                  const active = selectedFamily === catKey;
-                  const catColor = CATEGORY_COLOR_MAP[catKey as ElementCategory] || theme.colors.scientificGreen;
-
-                  return (
-                    <TouchableOpacity
-                      key={catKey}
+                    <Ionicons
+                      name="trash-outline"
+                      size={14}
+                      color={theme.colors.semantic.error}
+                    />
+                    <Text
                       style={[
-                        styles.familyChip,
-                        active
-                          ? [styles.familyChipActive, { backgroundColor: theme.colors.scientificGreen }]
-                          : {
-                              backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#F0F4F2',
-                              borderColor: theme.colors.border,
-                            },
+                        theme.typography.caption,
+                        {
+                          color: theme.colors.semantic.error,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
                       ]}
-                      activeOpacity={0.7}
-                      onPress={() => setSelectedFamily(catKey as ElementCategory)}
                     >
-                      <View style={[styles.categoryDot, { backgroundColor: catColor }]} />
-                      <Text
+                      پاک‌کردن تاریخچه
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              <FlatList
+                data={historyElements}
+                keyExtractor={(item) => String(item.identity.atomicNumber)}
+                renderItem={({ item }) => (
+                  <SearchResultCard
+                    item={{ element: item, matchedBy: 'other' }}
+                    onPress={() =>
+                      navigateToElement(item.identity.atomicNumber)
+                    }
+                  />
+                )}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.listContent}
+                ListEmptyComponent={
+                  <EmptyState
+                    iconName="time-outline"
+                    title="تاریخچه‌ای ثبت نشده است"
+                    message="عناصری که در جدول تناوبی و جستجو مشاهده می‌کنید به‌صورت خودکار در این بخش ذخیره می‌شوند."
+                    actionTitle="مشاهده جدول تناوبی"
+                    onAction={() => router.replace('/')}
+                  />
+                }
+              />
+            </View>
+          )}
+
+          {/* TAB 3: Element Comparison */}
+          {activeTab === 'compare' && (
+            <View style={styles.compareContainer}>
+              <Card variant="elevated" padding="lg" style={styles.compareCard}>
+                <View style={styles.instructionHeader}>
+                  <View style={styles.instructionTitleWrap}>
+                    <Ionicons
+                      name="git-compare"
+                      size={18}
+                      color={theme.colors.accent}
+                    />
+                    <Text
+                      style={[
+                        theme.typography.titleMedium,
+                        { color: theme.colors.primaryText },
+                      ]}
+                    >
+                      مقایسه همزمان (حداکثر ۳ عنصر)
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    onPress={openPickerForCompare}
+                    accessibilityRole="button"
+                    accessibilityLabel="افزودن عنصر از جدول"
+                    style={({ pressed }) => [
+                      styles.pickerTriggerBtn,
+                      {
+                        backgroundColor:
+                          compareIds.length < 3
+                            ? theme.colors.accentSoft
+                            : theme.colors.surfaceSubtle,
+                        borderColor:
+                          compareIds.length < 3
+                            ? theme.colors.accentBorder
+                            : theme.colors.border,
+                      },
+                      pressed && { opacity: 0.8 },
+                    ]}
+                  >
+                    <Ionicons
+                      name="add-outline"
+                      size={15}
+                      color={
+                        compareIds.length < 3
+                          ? theme.colors.accent
+                          : theme.colors.mutedText
+                      }
+                    />
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        {
+                          color:
+                            compareIds.length < 3
+                              ? theme.colors.accent
+                              : theme.colors.mutedText,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
+                    >
+                      انتخاب از ۱۱۸ عنصر
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <Text
+                  style={[
+                    theme.typography.bodySmall,
+                    {
+                      color: theme.colors.secondaryText,
+                      textAlign: 'right',
+                    },
+                  ]}
+                >
+                  خواص فیزیکی، ترمودینامیکی و آرایش الکترونی عناصر منتخب را
+                  هم‌تراز مقایسه کنید.
+                </Text>
+
+                {/* Slots */}
+                <View style={styles.slotsRow}>
+                  {comparedElements.map((el) => {
+                    const catColor =
+                      CATEGORY_COLOR_MAP[el.classification.category] ||
+                      theme.colors.accent;
+                    return (
+                      <View
+                        key={`slot-${el.identity.atomicNumber}`}
                         style={[
-                          styles.familyChipText,
-                          { color: active ? '#FFFFFF' : theme.colors.primaryText },
+                          styles.slotCard,
+                          {
+                            backgroundColor: theme.colors.surfaceSubtle,
+                            borderColor: `${catColor}66`,
+                          },
                         ]}
                       >
-                        {meta.nameFa} ({toPersianDigits(count)})
+                        <View
+                          style={[
+                            styles.slotSymbolBox,
+                            {
+                              backgroundColor: `${catColor}18`,
+                              borderColor: `${catColor}88`,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.slotSymbolText,
+                              ltrStyle,
+                              {
+                                color: theme.colors.primaryText,
+                                fontFamily: theme.fontFamily.latinScientific,
+                              },
+                            ]}
+                          >
+                            {el.identity.symbol}
+                          </Text>
+                        </View>
+
+                        <View style={styles.slotInfo}>
+                          <Text
+                            style={[
+                              theme.typography.caption,
+                              {
+                                color: theme.colors.primaryText,
+                                fontFamily: theme.fontFamily.persianBold,
+                              },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {el.identity.nameFa}
+                          </Text>
+                          <Text
+                            style={[
+                              theme.typography.atomicNumber,
+                              ltrStyle,
+                              { color: theme.colors.secondaryText },
+                            ]}
+                          >
+                            Z = {el.identity.atomicNumber}
+                          </Text>
+                        </View>
+
+                        <Pressable
+                          style={styles.slotRemoveBtn}
+                          onPress={() =>
+                            handleRemoveCompareElement(
+                              el.identity.atomicNumber
+                            )
+                          }
+                          accessibilityRole="button"
+                          accessibilityLabel={`حذف ${el.identity.nameFa}`}
+                        >
+                          <Ionicons
+                            name="close-circle"
+                            size={18}
+                            color={theme.colors.semantic.error}
+                          />
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+
+                  {compareIds.length < 3 && (
+                    <Pressable
+                      onPress={() => setIsPickerVisible(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel="افزودن عنصر به جایگاه خالی"
+                      style={({ pressed }) => [
+                        styles.slotPlaceholderCard,
+                        {
+                          backgroundColor: theme.colors.surfaceSubtle,
+                          borderColor: theme.colors.accentBorder,
+                        },
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Ionicons
+                        name="add-circle-outline"
+                        size={20}
+                        color={theme.colors.accent}
+                      />
+                      <Text
+                        style={[
+                          theme.typography.caption,
+                          {
+                            color: theme.colors.accent,
+                            fontFamily: theme.fontFamily.persianSemiBold,
+                          },
+                        ]}
+                      >
+                        افزودن عنصر
                       </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          )}
+                    </Pressable>
+                  )}
+                </View>
 
-          {/* Favorites Elements List */}
-          <FlatList
-            data={favoriteElements}
-            keyExtractor={(item) => String(item.identity.atomicNumber)}
-            renderItem={({ item }) => (
-              <SearchResultCard
-                item={{ element: item, matchedBy: 'nameFa' }}
-                onPress={() => router.push(`/element/${item.identity.atomicNumber}` as any)}
-              />
-            )}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.listContent}
-            ListEmptyComponent={
-              <EmptyState
-                iconName="heart-outline"
-                title="علاقه‌مندی ثبت نشده است"
-                message="برای ذخیره عناصر در این بخش، در صفحه هر عنصر روی آیکون نشان کردن ضربه بزنید."
-                actionTitle="مشاهده جدول تناوبی"
-                onAction={() => router.replace('/')}
-              />
-            }
-          />
-        </View>
-      )}
-
-      {/* TAB 2: History */}
-      {activeTab === 'history' && (
-        <View style={styles.tabContent}>
-          {historyIds.length > 0 && (
-            <View style={styles.historyHeaderRow}>
-              <View style={styles.historyCountBadge}>
-                <Ionicons name="time-outline" size={14} color={theme.colors.secondaryText} />
-                <Text style={[styles.historyCountText, { color: theme.colors.secondaryText }]}>
-                  {toPersianDigits(historyIds.length)} عنصر اخیراً مشاهده‌شده
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                onPress={handleClearHistory}
-                style={[
-                  styles.clearBtn,
-                  {
-                    backgroundColor: theme.isDark ? 'rgba(220, 38, 38, 0.12)' : '#FEF2F2',
-                    borderColor: theme.isDark ? 'rgba(220, 38, 38, 0.3)' : '#FEE2E2',
-                  },
-                ]}
-                activeOpacity={0.7}
-              >
-                <Ionicons name="trash-outline" size={14} color="#DC2626" />
-                <Text style={styles.clearBtnText}>پاک‌کردن تاریخچه</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          <FlatList
-            data={historyElements}
-            keyExtractor={(item) => String(item.identity.atomicNumber)}
-            renderItem={({ item }) => (
-              <SearchResultCard
-                item={{ element: item, matchedBy: 'other' }}
-                onPress={() => router.push(`/element/${item.identity.atomicNumber}` as any)}
-              />
-            )}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.listContent}
-            ListEmptyComponent={
-              <EmptyState
-                iconName="time-outline"
-                title="تاریخچه‌ای ثبت نشده است"
-                message="عناصری که در جدول تناوبی و جستجو مشاهده می‌کنید به صورت خودکار در این بخش ذخیره می‌شوند."
-                actionTitle="مشاهده جدول تناوبی"
-                onAction={() => router.replace('/')}
-              />
-            }
-          />
-        </View>
-      )}
-
-      {/* TAB 3: Element Comparison */}
-      {activeTab === 'compare' && (
-        <View style={styles.compareContainer}>
-          {/* Header Card / Instructions */}
-          <View
-            style={[
-              styles.compareInstructionCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <View style={styles.instructionHeader}>
-              <Ionicons name="git-compare" size={18} color={theme.colors.scientificGreen} />
-              <Text style={[styles.compareTitle, { color: theme.colors.primaryText }]}>
-                جایگاه‌های مقایسه همزمان (حداکثر ۳ عنصر)
-              </Text>
-            </View>
-            <Text style={[styles.compareDesc, { color: theme.colors.secondaryText }]}>
-              خواص فیزیکی، شیمیایی و آرایش الکترونی عناصر منتخب را در یک جدول مقایسه‌ای بررسی کنید.
-            </Text>
-
-            {/* Selection Slots (1 to 3 elements) */}
-            <View style={styles.slotsRow}>
-              {comparedElements.map((el) => {
-                const catColor =
-                  CATEGORY_COLOR_MAP[el.classification.category] || theme.colors.scientificGreen;
-                return (
+                {/* Quick Add Suggestions */}
+                {compareIds.length < 3 && (
                   <View
-                    key={`slot-${el.identity.atomicNumber}`}
                     style={[
-                      styles.slotCard,
+                      styles.quickAddSection,
+                      { borderTopColor: theme.colors.borderSubtle },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        {
+                          color: theme.colors.secondaryText,
+                          textAlign: 'right',
+                        },
+                      ]}
+                    >
+                      افزودن سریع عناصر کلیدی:
+                    </Text>
+                    <View style={styles.quickAddChipsRow}>
+                      {SUGGESTED_COMPARE_ATOMIC_NUMBERS.map((num) => {
+                        if (compareIds.includes(num)) return null;
+                        const quickEl = elementRepository.getByAtomicNumber(num);
+                        if (!quickEl) return null;
+                        return (
+                          <Pressable
+                            key={`quick-${num}`}
+                            onPress={() => handleAddCompareElement(num)}
+                            style={({ pressed }) => [
+                              styles.quickAddBtn,
+                              {
+                                backgroundColor: theme.colors.accentSoft,
+                                borderColor: theme.colors.accentBorder,
+                              },
+                              pressed && { opacity: 0.8 },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                theme.typography.caption,
+                                {
+                                  color: theme.colors.accent,
+                                  fontFamily: theme.fontFamily.persianSemiBold,
+                                },
+                              ]}
+                            >
+                              + {quickEl.identity.symbol} ({quickEl.identity.nameFa})
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                )}
+              </Card>
+
+              <ComparisonTable
+                elements={comparedElements}
+                onPressElement={navigateToElement}
+              />
+
+              <ElementPickerModal
+                visible={isPickerVisible}
+                onClose={() => setIsPickerVisible(false)}
+                onSelect={handleAddCompareElement}
+                selectedIds={compareIds}
+              />
+
+              <View style={styles.bottomSpacer} />
+            </View>
+          )}
+
+          {/* TAB 4: Learning Progress & Achievements */}
+          {activeTab === 'progress' && (
+            <View style={styles.progressContainer}>
+              {/* Learning Summary Card */}
+              <Card
+                variant="elevated"
+                padding="lg"
+                accentColor={theme.colors.accent}
+                accentPosition="top"
+                style={styles.progressCard}
+              >
+                <View style={styles.progressHeader}>
+                  <View style={styles.progressTitleWrap}>
+                    <Ionicons
+                      name="analytics-outline"
+                      size={18}
+                      color={theme.colors.accent}
+                    />
+                    <Text
+                      style={[
+                        theme.typography.sectionHeading,
+                        { color: theme.colors.primaryText },
+                      ]}
+                    >
+                      روند یادگیری شما
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.streakBadge,
                       {
-                        backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                        borderColor: `${catColor}80`,
+                        backgroundColor: theme.colors.semantic.warningSoft,
+                        borderColor: `${theme.colors.semantic.warning}55`,
                       },
+                    ]}
+                  >
+                    <Ionicons
+                      name="flame-outline"
+                      size={14}
+                      color={theme.colors.semantic.warning}
+                    />
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        {
+                          color: theme.colors.semantic.warning,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
+                    >
+                      {toPersianDigits(learningProgress.currentStreakDays)} روز
+                      پیاپی
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Mastery Progress Bar */}
+                <View style={styles.masteryBlock}>
+                  <View style={styles.masteryLabelRow}>
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.secondaryText },
+                      ]}
+                    >
+                      تسلط بر عناصر در فلش‌کارت
+                    </Text>
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        {
+                          color: theme.colors.accent,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
+                    >
+                      {toPersianDigits(learningProgress.knownCards.length)} از{' '}
+                      {toPersianDigits(118)} ({toPersianDigits(masteryPercent)}٪)
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.masteryTrack,
+                      { backgroundColor: theme.colors.surfaceSubtle },
                     ]}
                   >
                     <View
                       style={[
-                        styles.slotSymbolBox,
+                        styles.masteryFill,
                         {
-                          backgroundColor: `${catColor}18`,
-                          borderColor: catColor,
+                          width: `${masteryPercent}%`,
+                          backgroundColor: theme.colors.accent,
+                        },
+                      ]}
+                    />
+                  </View>
+                </View>
+
+                {/* 4 KPI Metrics */}
+                <View style={styles.kpiGrid}>
+                  <View
+                    style={[
+                      styles.kpiBox,
+                      {
+                        backgroundColor: theme.colors.surfaceSubtle,
+                        borderColor: theme.colors.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.kpiValue,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.persianBold,
                         },
                       ]}
                     >
-                      <Text style={[styles.slotSymbolText, { color: theme.colors.primaryText }]}>
-                        {el.identity.symbol}
-                      </Text>
-                    </View>
-
-                    <View style={styles.slotInfo}>
-                      <Text
-                        style={[styles.slotNameText, { color: theme.colors.primaryText }]}
-                        numberOfLines={1}
-                      >
-                        {el.identity.nameFa}
-                      </Text>
-                      <Text style={[styles.slotZText, { color: theme.colors.secondaryText }]}>
-                        Z = {toPersianDigits(el.identity.atomicNumber)}
-                      </Text>
-                    </View>
-
-                    <TouchableOpacity
-                      style={styles.slotRemoveBtn}
-                      activeOpacity={0.7}
-                      onPress={() => handleRemoveCompareElement(el.identity.atomicNumber)}
+                      {toPersianDigits(learningProgress.totalQuizzes)}
+                    </Text>
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.secondaryText },
+                      ]}
                     >
-                      <Ionicons name="close-circle" size={18} color="#DC2626" />
-                    </TouchableOpacity>
+                      آزمون‌های تکمیل‌شده
+                    </Text>
                   </View>
-                );
-              })}
 
-              {/* Placeholder for remaining slot if < 3 */}
-              {compareIds.length < 3 && (
-                <View
-                  style={[
-                    styles.slotPlaceholderCard,
-                    {
-                      borderColor: theme.isDark ? 'rgba(255, 255, 255, 0.15)' : '#CBD5E1',
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name="add-circle-outline"
-                    size={22}
-                    color={theme.colors.secondaryText}
-                  />
-                  <Text style={[styles.placeholderText, { color: theme.colors.secondaryText }]}>
-                    جایگاه خالی
+                  <View
+                    style={[
+                      styles.kpiBox,
+                      {
+                        backgroundColor: theme.colors.surfaceSubtle,
+                        borderColor: theme.colors.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.kpiValue,
+                        {
+                          color: theme.colors.accent,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
+                    >
+                      {toPersianDigits(accuracyPercent)}٪
+                    </Text>
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.secondaryText },
+                      ]}
+                    >
+                      دقت کل پاسخ‌ها
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.kpiBox,
+                      {
+                        backgroundColor: theme.colors.surfaceSubtle,
+                        borderColor: theme.colors.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.kpiValue,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
+                    >
+                      {toPersianDigits(learningProgress.flashcardsReviewed)}
+                    </Text>
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.secondaryText },
+                      ]}
+                    >
+                      کارت‌های مرور‌شده
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.kpiBox,
+                      {
+                        backgroundColor: theme.colors.surfaceSubtle,
+                        borderColor: theme.colors.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.kpiValue,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
+                    >
+                      {toPersianDigits(learningProgress.correctAnswers)} /{' '}
+                      {toPersianDigits(learningProgress.totalQuestionsAnswered)}
+                    </Text>
+                    <Text
+                      style={[
+                        theme.typography.caption,
+                        { color: theme.colors.secondaryText },
+                      ]}
+                    >
+                      پاسخ صحیح از کل
+                    </Text>
+                  </View>
+                </View>
+
+                <Button
+                  title="ورود به آزمایشگاه یادگیری"
+                  icon="school-outline"
+                  onPress={() => router.push('/learning')}
+                  variant="tonal"
+                  size="md"
+                />
+              </Card>
+
+              {/* Achievements Section */}
+              <View style={styles.achievementsSection}>
+                <View style={styles.achievementsHeader}>
+                  <View style={styles.progressTitleWrap}>
+                    <Ionicons
+                      name="trophy-outline"
+                      size={18}
+                      color={theme.colors.semantic.warning}
+                    />
+                    <Text
+                      style={[
+                        theme.typography.sectionHeading,
+                        { color: theme.colors.primaryText },
+                      ]}
+                    >
+                      نشان‌ها و دستاوردها
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      theme.typography.caption,
+                      { color: theme.colors.secondaryText },
+                    ]}
+                  >
+                    {toPersianDigits(unlockedAchievementsCount)} از{' '}
+                    {toPersianDigits(learningProgress.achievements.length)} باز
+                    شده
                   </Text>
                 </View>
-              )}
-            </View>
 
-            {/* Quick Add Suggestions */}
-            {compareIds.length < 3 && (
-              <View style={styles.quickAddSection}>
-                <Text style={[styles.quickAddLabel, { color: theme.colors.secondaryText }]}>
-                  پیشنهاد افزودن سریع:
-                </Text>
-                <View style={styles.quickAddChipsRow}>
-                  {SUGGESTED_COMPARE_ATOMIC_NUMBERS.map((num) => {
-                    if (compareIds.includes(num)) return null;
-                    const quickEl = elementRepository.getByAtomicNumber(num);
-                    if (!quickEl) return null;
+                <View style={styles.badgesList}>
+                  {learningProgress.achievements.map((badge) => {
+                    const isUnlocked = badge.unlockedAt !== null;
                     return (
-                      <TouchableOpacity
-                        key={`quick-${num}`}
+                      <Card
+                        key={badge.id}
+                        variant={isUnlocked ? 'elevated' : 'outlined'}
+                        padding="md"
                         style={[
-                          styles.quickAddBtn,
+                          styles.badgeCard,
                           {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(38, 125, 104, 0.2)'
-                              : theme.colors.lightGreen,
-                            borderColor: theme.colors.scientificGreen,
+                            borderColor: isUnlocked
+                              ? theme.colors.accentBorder
+                              : theme.colors.borderSubtle,
+                            opacity: isUnlocked ? 1 : 0.72,
                           },
                         ]}
-                        activeOpacity={0.75}
-                        onPress={() => handleAddCompareQuick(num)}
                       >
-                        <Text style={[styles.quickAddText, { color: theme.colors.scientificGreen }]}>
-                          + {quickEl.identity.symbol} ({quickEl.identity.nameFa})
-                        </Text>
-                      </TouchableOpacity>
+                        <View
+                          style={[
+                            styles.badgeIconBox,
+                            {
+                              backgroundColor: isUnlocked
+                                ? theme.colors.accentSoft
+                                : theme.colors.surfaceSubtle,
+                              borderColor: isUnlocked
+                                ? theme.colors.accentBorder
+                                : theme.colors.border,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={getAchievementIcon(badge)}
+                            size={20}
+                            color={
+                              isUnlocked
+                                ? theme.colors.accent
+                                : theme.colors.mutedText
+                            }
+                          />
+                        </View>
+
+                        <View style={styles.badgeInfo}>
+                          <Text
+                            style={[
+                              theme.typography.titleMedium,
+                              { color: theme.colors.primaryText },
+                            ]}
+                          >
+                            {badge.titleFa}
+                          </Text>
+                          <Text
+                            style={[
+                              theme.typography.caption,
+                              {
+                                color: theme.colors.secondaryText,
+                                textAlign: 'right',
+                              },
+                            ]}
+                          >
+                            {badge.descriptionFa}
+                          </Text>
+                        </View>
+
+                        {isUnlocked ? (
+                          <View
+                            style={[
+                              styles.unlockedPill,
+                              {
+                                backgroundColor: theme.colors.accentSoft,
+                              },
+                            ]}
+                          >
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={15}
+                              color={theme.colors.accent}
+                            />
+                            <Text
+                              style={[
+                                theme.typography.caption,
+                                {
+                                  color: theme.colors.accent,
+                                  fontFamily: theme.fontFamily.persianBold,
+                                },
+                              ]}
+                            >
+                              کسب‌شده
+                            </Text>
+                          </View>
+                        ) : (
+                          <Ionicons
+                            name="lock-closed-outline"
+                            size={16}
+                            color={theme.colors.mutedText}
+                          />
+                        )}
+                      </Card>
                     );
                   })}
                 </View>
               </View>
-            )}
-          </View>
 
-          {/* Comparison Table Component */}
-          <ComparisonTable elements={comparedElements} />
-
-          <View style={{ height: 40 }} />
-        </View>
+              <View style={styles.bottomSpacer} />
+            </View>
+          )}
+        </>
       )}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  tabsScroll: {
+    flexGrow: 0,
     marginBottom: 12,
-    paddingBottom: 6,
   },
-  backBtn: {
+  tabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 2,
+  },
+  tabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  tabBtnText: {
+    fontSize: 12.5,
+  },
+  tabContent: {
+    flex: 1,
+  },
+  filterScrollContainer: {
+    flexGrow: 0,
+    marginBottom: 12,
+  },
+  familyFilterScroll: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  listContent: {
+    paddingBottom: 32,
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  historyCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  clearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  compareContainer: {
+    gap: 14,
+  },
+  compareCard: {
+    gap: 12,
+  },
+  instructionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  instructionTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  pickerTriggerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  backText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  titleWrap: {
-    alignItems: 'center',
-  },
-  screenTitle: {
-    fontSize: 15,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  screenSubtitle: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 1,
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    padding: 3,
-    marginBottom: 10,
-    borderWidth: 1,
-    gap: 4,
-  },
-  tabBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
     borderRadius: 9,
-    gap: 5,
-  },
-  tabBtnActive: {},
-  tabBtnText: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  tabContent: {
-    flex: 1,
-  },
-  filterSection: {
-    marginBottom: 8,
-  },
-  familyFilterScroll: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingVertical: 2,
-  },
-  familyChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
     borderWidth: 1,
-  },
-  familyChipActive: {
-    borderColor: 'transparent',
-  },
-  familyChipText: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Medium',
-  },
-  categoryDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  listContent: {
-    paddingBottom: 20,
-    flexGrow: 1,
-  },
-  historyHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-    paddingHorizontal: 2,
-  },
-  historyCountBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  historyCountText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-  },
-  clearBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-  },
-  clearBtnText: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Bold',
-    color: '#DC2626',
-  },
-  compareContainer: {
-    paddingBottom: 20,
-    gap: 12,
-  },
-  compareInstructionCard: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    gap: 10,
-  },
-  instructionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  compareTitle: {
-    fontSize: 13,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  compareDesc: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 18,
   },
   slotsRow: {
     flexDirection: 'row',
-    gap: 8,
     flexWrap: 'wrap',
+    gap: 8,
   },
   slotCard: {
     flex: 1,
-    minWidth: 95,
-    flexDirection: 'row',
-    alignItems: 'center',
+    minWidth: 104,
+    borderRadius: 12,
+    borderWidth: 1,
     padding: 8,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
+    position: 'relative',
   },
   slotSymbolBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 6,
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
   slotSymbolText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    fontFamily: 'System',
+    fontSize: 16,
+    fontWeight: '700',
   },
   slotInfo: {
-    flex: 1,
-  },
-  slotNameText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  slotZText: {
-    fontSize: 9.5,
-    fontFamily: 'Vazirmatn-Medium',
+    alignItems: 'center',
+    gap: 2,
   },
   slotRemoveBtn: {
-    padding: 2,
+    position: 'absolute',
+    top: -6,
+    end: -6,
   },
   slotPlaceholderCard: {
     flex: 1,
-    minWidth: 95,
+    minWidth: 104,
+    minHeight: 96,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 4,
     padding: 8,
-    gap: 2,
-  },
-  placeholderText: {
-    fontSize: 10,
-    fontFamily: 'Vazirmatn-Medium',
   },
   quickAddSection: {
-    marginTop: 4,
-    gap: 6,
-  },
-  quickAddLabel: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Medium',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    gap: 8,
   },
   quickAddChipsRow: {
     flexDirection: 'row',
@@ -761,13 +1278,107 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   quickAddBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  progressContainer: {
+    gap: 16,
+  },
+  progressCard: {
+    gap: 14,
+  },
+  progressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  progressTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  streakBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  masteryBlock: {
+    gap: 6,
+  },
+  masteryLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  masteryTrack: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  masteryFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  kpiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  kpiBox: {
+    width: '48.5%',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  kpiValue: {
+    fontSize: 18,
+  },
+  achievementsSection: {
+    gap: 10,
+  },
+  achievementsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  badgesList: {
+    gap: 10,
+  },
+  badgeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  badgeIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  unlockedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
-    borderWidth: 1,
   },
-  quickAddText: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Bold',
+  bottomSpacer: {
+    height: 36,
   },
 });

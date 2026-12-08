@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { useTheme } from '@/theme';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CATEGORY_COLOR_MAP } from '@/constants/colors';
 import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
-import { formatAtomicMass } from '@/utils/format';
-import { toPersianDigits } from '@/utils/rtl';
 import { MatchDetails } from '@/services/searchService';
+import { useTheme } from '@/theme';
+import { formatAtomicMass } from '@/utils/format';
+import { ltrStyle, toPersianDigits } from '@/utils/rtl';
 
 interface SearchResultCardProps {
   item: MatchDetails;
@@ -20,120 +20,119 @@ const STATE_FA: Record<string, string> = {
 };
 
 const MATCH_LABELS: Record<string, string> = {
-  atomicNumber: 'مطابقت با عدد اتمی',
-  symbol: 'مطابقت با نماد شیمیایی',
-  nameEn: 'مطابقت با نام انگلیسی',
-  other: 'مطابقت در شرح علمی',
+  atomicNumber: 'تطابق با عدد اتمی',
+  symbol: 'تطابق با نماد',
+  nameEn: 'تطابق با نام لاتین',
+  other: 'تطابق در شرح علمی',
 };
 
-export const SearchResultCard: React.FC<SearchResultCardProps> = ({ item, onPress }) => {
+export const SearchResultCard: React.FC<SearchResultCardProps> = ({
+  item,
+  onPress,
+}) => {
   const theme = useTheme();
   const { element, matchedBy, matchSnippet } = item;
   const categoryColor =
-    CATEGORY_COLOR_MAP[element.classification.category] || theme.colors.scientificGreen;
+    CATEGORY_COLOR_MAP[element.classification.category] || theme.colors.accent;
   const categoryMeta = ELEMENT_CATEGORIES[element.classification.category];
 
   return (
-    <TouchableOpacity
-      style={[
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: theme.colors.card,
-          borderColor: theme.colors.cardBorder,
+          backgroundColor: pressed
+            ? theme.colors.surfaceElevated
+            : theme.colors.card,
+          borderColor: pressed ? `${categoryColor}80` : theme.colors.cardBorder,
           borderStartColor: categoryColor,
-          borderStartWidth: 3.5,
-          borderRadius: theme.borderRadius.md,
+          borderStartWidth: 3,
+          borderRadius: theme.layout.cardBorderRadius,
         },
+        pressed && { transform: [{ scale: theme.interactive.pressedScale }] },
       ]}
-      activeOpacity={theme.interactive.activeOpacity}
-      onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${element.identity.nameFa}، نماد ${element.identity.symbol}، عدد اتمی ${element.identity.atomicNumber}`}
     >
-      {/* Mini Element Symbol Tile */}
+      {/* Element Specimen Mini Tile */}
       <View
         style={[
           styles.tileBox,
           {
-            borderColor: `${categoryColor}70`,
-            backgroundColor: `${categoryColor}14`,
+            borderColor: `${categoryColor}66`,
+            backgroundColor: `${categoryColor}16`,
             borderRadius: theme.borderRadius.sm,
           },
         ]}
       >
         <Text
           style={[
+            theme.typography.atomicNumber,
             styles.tileNumber,
-            {
-              color: theme.colors.secondaryText,
-              fontFamily: theme.fontFamily.latinScientific,
-            },
+            { color: categoryColor },
           ]}
         >
           {element.identity.atomicNumber}
         </Text>
         <Text
           style={[
+            theme.typography.elementSymbol,
             styles.tileSymbol,
-            {
-              color: theme.colors.primaryText,
-              fontFamily: theme.fontFamily.latinScientific,
-            },
+            { color: theme.colors.primaryText },
           ]}
         >
           {element.identity.symbol}
         </Text>
         <Text
+          numberOfLines={1}
           style={[
+            theme.typography.scientificValue,
             styles.tileMass,
-            {
-              color: theme.colors.secondaryText,
-              fontFamily: theme.fontFamily.latinScientific,
-            },
+            { color: theme.colors.secondaryText },
           ]}
         >
           {formatAtomicMass(element.physicalProperties.atomicMass.value ?? 0, 1)}
         </Text>
       </View>
 
-      {/* Main Info Column */}
+      {/* Main Scientific Summary */}
       <View style={styles.contentCol}>
-        {/* Header: Name Fa + Name En + Category Badge */}
         <View style={styles.topRow}>
-          <Text
-            style={[
-              styles.elementNameFa,
-              {
-                color: theme.colors.primaryText,
-                fontFamily: theme.fontFamily.persianBold,
-              },
-            ]}
-          >
-            {element.identity.nameFa}
-          </Text>
-          <Text
-            style={[
-              styles.elementNameEn,
-              {
-                color: theme.colors.secondaryText,
-                fontFamily: theme.fontFamily.latinScientific,
-              },
-            ]}
-          >
-            ({element.identity.nameEn})
-          </Text>
+          <View style={styles.namesWrap}>
+            <Text
+              numberOfLines={1}
+              style={[
+                theme.typography.titleMedium,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              {element.identity.nameFa}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                theme.typography.scientificValue,
+                ltrStyle,
+                { color: theme.colors.mutedText, fontSize: 11.5 },
+              ]}
+            >
+              {element.identity.nameEn}
+            </Text>
+          </View>
 
           <View
             style={[
               styles.categoryBadge,
               {
                 backgroundColor: `${categoryColor}1A`,
-                borderColor: `${categoryColor}40`,
+                borderColor: `${categoryColor}45`,
               },
             ]}
           >
             <View style={[styles.categoryDot, { backgroundColor: categoryColor }]} />
             <Text
+              numberOfLines={1}
               style={[
                 styles.categoryBadgeText,
                 {
@@ -147,37 +146,32 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({ item, onPres
           </View>
         </View>
 
-        {/* Details Row: Period, Group, Block, State */}
-        <View style={styles.detailsRow}>
-          <Text
-            style={[
-              styles.detailText,
-              {
-                color: theme.colors.secondaryText,
-                fontFamily: theme.fontFamily.persianRegular,
-              },
-            ]}
-          >
-            دوره {toPersianDigits(element.classification.period)} • گروه{' '}
-            {element.classification.group !== null
-              ? toPersianDigits(element.classification.group)
-              : 'بلوک f'}{' '}
-            • بلوک{' '}
-            <Text style={{ fontFamily: theme.fontFamily.latinScientific }}>
-              {element.classification.block}
-            </Text>{' '}
-            • {STATE_FA[element.classification.standardState] || 'نامشخص'}
-          </Text>
-        </View>
+        <Text
+          numberOfLines={1}
+          style={[
+            theme.typography.caption,
+            styles.detailText,
+            { color: theme.colors.secondaryText },
+          ]}
+        >
+          دوره {toPersianDigits(element.classification.period)} •{' '}
+          {element.classification.group !== null
+            ? `گروه ${toPersianDigits(element.classification.group)}`
+            : 'بلوک f'}{' '}
+          • بلوک{' '}
+          <Text style={{ fontFamily: theme.fontFamily.latinScientific }}>
+            {element.classification.block}
+          </Text>{' '}
+          • {STATE_FA[element.classification.standardState] || 'نامشخص'}
+        </Text>
 
-        {/* Electron Configuration Snippet & Match Details */}
         <View style={styles.bottomRow}>
           <View style={styles.configContainer}>
             <Text
               style={[
                 styles.configLabel,
                 {
-                  color: theme.colors.secondaryText,
+                  color: theme.colors.mutedText,
                   fontFamily: theme.fontFamily.persianRegular,
                 },
               ]}
@@ -185,10 +179,12 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({ item, onPres
               آرایش:
             </Text>
             <Text
+              numberOfLines={1}
               style={[
                 styles.configText,
+                ltrStyle,
                 {
-                  color: theme.colors.scientificGreen,
+                  color: theme.colors.accent,
                   fontFamily: theme.fontFamily.latinMono,
                 },
               ]}
@@ -197,12 +193,13 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({ item, onPres
             </Text>
           </View>
 
-          {matchedBy && matchedBy !== 'nameFa' && (
+          {matchedBy && matchedBy !== 'nameFa' && matchedBy !== 'other' ? (
             <View
               style={[
                 styles.matchTag,
                 {
-                  backgroundColor: theme.isDark ? `${theme.colors.scientificGreen}20` : theme.colors.lightGreen,
+                  backgroundColor: theme.colors.accentSoft,
+                  borderColor: theme.colors.accentBorder,
                 },
               ]}
             >
@@ -210,87 +207,78 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({ item, onPres
                 style={[
                   styles.matchTagText,
                   {
-                    color: theme.colors.scientificGreen,
+                    color: theme.colors.accent,
                     fontFamily: theme.fontFamily.persianMedium,
                   },
                 ]}
               >
-                {matchSnippet || MATCH_LABELS[matchedBy] || 'مطابقت جستجو'}
+                {matchSnippet || MATCH_LABELS[matchedBy] || 'تطابق'}
               </Text>
             </View>
-          )}
+          ) : null}
         </View>
       </View>
-    </TouchableOpacity>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    padding: 10,
+    padding: 12,
     marginVertical: 4,
     borderWidth: 1,
     alignItems: 'center',
-    gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
+    gap: 12,
   },
   tileBox: {
-    width: 54,
-    height: 62,
-    borderWidth: 1.2,
+    width: 56,
+    height: 64,
+    borderWidth: 1,
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 3,
-    paddingHorizontal: 2,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   tileNumber: {
     fontSize: 9.5,
-    fontWeight: '700',
+    lineHeight: 12,
     alignSelf: 'flex-start',
-    marginStart: 2,
   },
   tileSymbol: {
     fontSize: 19,
-    fontWeight: '700',
-    lineHeight: 21,
+    lineHeight: 22,
   },
   tileMass: {
-    fontSize: 8,
-    fontWeight: '500',
+    fontSize: 8.5,
+    lineHeight: 11,
   },
   contentCol: {
     flex: 1,
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 5,
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  elementNameFa: {
-    fontSize: 14.5,
-    lineHeight: 20,
-  },
-  elementNameEn: {
-    fontSize: 11,
-    lineHeight: 16,
+  namesWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    flex: 1,
   },
   categoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3.5,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: 8,
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
     borderWidth: 0.8,
-    marginStart: 'auto',
+    maxWidth: 135,
   },
   categoryDot: {
     width: 5,
@@ -300,38 +288,36 @@ const styles = StyleSheet.create({
   categoryBadgeText: {
     fontSize: 9.5,
   },
-  detailsRow: {
-    marginTop: 1,
-  },
   detailText: {
-    fontSize: 10.5,
-    lineHeight: 15,
+    textAlign: 'right',
+    lineHeight: 16,
   },
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
-    marginTop: 2,
+    gap: 8,
+    marginTop: 1,
   },
   configContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
+    flex: 1,
   },
   configLabel: {
-    fontSize: 10,
+    fontSize: 10.5,
   },
   configText: {
-    fontSize: 10.5,
-    direction: 'ltr',
+    fontSize: 11,
   },
   matchTag: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 0.8,
   },
   matchTagText: {
-    fontSize: 9,
+    fontSize: 9.5,
   },
 });

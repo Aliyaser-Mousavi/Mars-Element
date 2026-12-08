@@ -41,30 +41,37 @@ export const SHADOWS: ShadowScale = {
     elevation: 0,
   },
   sm: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  md: {
-    shadowColor: '#000',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.25,
     shadowRadius: 4,
     elevation: 2,
   },
-  lg: {
-    shadowColor: '#000',
+  md: {
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.32,
     shadowRadius: 8,
     elevation: 4,
+  },
+  lg: {
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  glow: {
+    shadowColor: '#35D6B0',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 3,
   },
 };
 
 export const INTERACTIVE = {
-  activeOpacity: 0.75,
+  activeOpacity: 0.78,
   pressedScale: 0.98,
   hitSlopSm: { top: 6, bottom: 6, left: 6, right: 6 },
   hitSlopMd: { top: 10, bottom: 10, left: 10, right: 10 },
@@ -75,8 +82,8 @@ export const LAYOUT = {
   minTouchTarget: 44,
   headerHeight: 56,
   tileBaseSize: 64,
-  cardBorderRadius: 14,
-  chipBorderRadius: 10,
+  cardBorderRadius: 12,
+  chipBorderRadius: 8,
   buttonBorderRadius: 10,
   inputBorderRadius: 10,
 };

@@ -1,7 +1,7 @@
-import { elementRepository } from './elementService';
-import { ChemicalElement } from '../types/element';
 import { ELEMENT_CATEGORIES } from '../constants/element-categories';
+import { ChemicalElement } from '../types/element';
 import { toPersianDigits } from '../utils/rtl';
+import { elementRepository } from './elementService';
 
 export type QuizType =
   | 'guess-element'
@@ -24,7 +24,6 @@ export interface QuizQuestion {
   element: ChemicalElement;
 }
 
-// Helper to shuffle an array
 function shuffleArray<T>(array: T[]): T[] {
   const result = [...array];
   for (let i = result.length - 1; i > 0; i--) {
@@ -34,7 +33,14 @@ function shuffleArray<T>(array: T[]): T[] {
   return result;
 }
 
-// Generate questions accurately from local verified database
+function formatPeriodGroupLabel(el: ChemicalElement): string {
+  const groupFa =
+    el.classification.group !== null
+      ? `گروه ${toPersianDigits(el.classification.group)}`
+      : 'بلوک f';
+  return `دوره ${toPersianDigits(el.classification.period)} ، ${groupFa}`;
+}
+
 export function generateQuizQuestions(
   type: QuizType,
   difficulty: DifficultyLevel,
@@ -42,24 +48,21 @@ export function generateQuizQuestions(
 ): QuizQuestion[] {
   const allElements = elementRepository.getAllElements();
 
-  // Difficulty determines element pool
   let pool = allElements;
   if (difficulty === 'beginner') {
-    // Top 20 common elements
     pool = allElements.filter((el) => el.identity.atomicNumber <= 20);
   } else if (difficulty === 'intermediate') {
-    // Elements 1 to 56 (up to Barium)
     pool = allElements.filter((el) => el.identity.atomicNumber <= 56);
-  } else {
-    // All 118 elements including superheavy
-    pool = allElements;
   }
 
   const selectedElements = shuffleArray(pool).slice(0, count);
 
   return selectedElements.map((target, idx) => {
-    // Pick 3 distractors
-    const otherElements = shuffleArray(allElements.filter((el) => el.identity.atomicNumber !== target.identity.atomicNumber));
+    const otherElements = shuffleArray(
+      allElements.filter(
+        (el) => el.identity.atomicNumber !== target.identity.atomicNumber
+      )
+    );
     const distractors = otherElements.slice(0, 3);
 
     let promptFa = '';
@@ -112,7 +115,9 @@ export function generateQuizQuestions(
 
       case 'family': {
         promptFa = `عنصر «${target.identity.nameFa} (${target.identity.symbol})» به کدام خانواده شیمیایی تعلق دارد؟`;
-        correctAnswer = ELEMENT_CATEGORIES[target.classification.category]?.nameFa ?? target.classification.category;
+        correctAnswer =
+          ELEMENT_CATEGORIES[target.classification.category]?.nameFa ??
+          target.classification.category;
         const otherCategories = Object.values(ELEMENT_CATEGORIES)
           .map((c) => c.nameFa)
           .filter((cat) => cat !== correctAnswer);
@@ -124,34 +129,29 @@ export function generateQuizQuestions(
 
       case 'electron-distribution': {
         promptFa = `توزیع الکترونی لایه‌ها (K, L, M...) برای «${target.identity.nameFa}» کدام است؟`;
-        correctAnswer = target.atomicStructure.electronShells.join(' , ');
-        const distOptions = [
-          correctAnswer,
-          distractors[0].atomicStructure.electronShells.join(' , '),
-          distractors[1].atomicStructure.electronShells.join(' , '),
-          distractors[2].atomicStructure.electronShells.join(' , '),
-        ];
-        options = shuffleArray(distOptions);
+        correctAnswer = target.atomicStructure.electronShells.join(' - ');
+        const uniqueShellOptions = new Set<string>([correctAnswer]);
+        for (const candidate of otherElements) {
+          if (uniqueShellOptions.size >= 4) break;
+          uniqueShellOptions.add(candidate.atomicStructure.electronShells.join(' - '));
+        }
+        options = shuffleArray(Array.from(uniqueShellOptions));
         explanationFa = `آرایش الکترونی لایه‌ای ${target.identity.nameFa}: [${correctAnswer}] و آرایش زیرلایه‌ای آن: ${target.atomicStructure.abbreviatedConfiguration} است.`;
         break;
       }
 
       case 'period-group': {
-        const groupFa = target.classification.group !== null ? `گروه ${toPersianDigits(target.classification.group)}` : 'بلوک f (فاقد گروه)';
-        correctAnswer = `دوره ${toPersianDigits(target.classification.period)} ، ${groupFa}`;
+        correctAnswer = formatPeriodGroupLabel(target);
         promptFa = `موقعیت مکانی عنصر «${target.identity.nameFa} (${target.identity.symbol})» در جدول تناوبی کجاست؟`;
 
-        const dist1Group = distractors[0].classification.group !== null ? `گروه ${toPersianDigits(distractors[0].classification.group)}` : 'بلوک f';
-        const dist2Group = distractors[1].classification.group !== null ? `گروه ${toPersianDigits(distractors[1].classification.group)}` : 'بلوک f';
-        const dist3Group = distractors[2].classification.group !== null ? `گروه ${toPersianDigits(distractors[2].classification.group)}` : 'بلوک f';
-
-        options = shuffleArray([
-          correctAnswer,
-          `دوره ${toPersianDigits(distractors[0].classification.period)} ، ${dist1Group}`,
-          `دوره ${toPersianDigits(distractors[1].classification.period)} ، ${dist2Group}`,
-          `دوره ${toPersianDigits(distractors[2].classification.period)} ، ${dist3Group}`,
-        ]);
-        explanationFa = `${target.identity.nameFa} در دوره ${toPersianDigits(target.classification.period)} و ${groupFa} جدول تناوبی قرار گرفته است.`;
+        // Deduplicate coordinate options so two f-block distractors never create duplicate choices
+        const uniqueCoords = new Set<string>([correctAnswer]);
+        for (const candidate of otherElements) {
+          if (uniqueCoords.size >= 4) break;
+          uniqueCoords.add(formatPeriodGroupLabel(candidate));
+        }
+        options = shuffleArray(Array.from(uniqueCoords));
+        explanationFa = `${target.identity.nameFa} در ${correctAnswer} جدول تناوبی قرار گرفته است.`;
         break;
       }
     }
@@ -168,4 +168,3 @@ export function generateQuizQuestions(
     };
   });
 }
-

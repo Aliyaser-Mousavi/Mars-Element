@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react';
 import {
   Pressable,
   StyleProp,
@@ -7,9 +7,9 @@ import {
   TextStyle,
   View,
   ViewStyle,
-} from "react-native";
-import { useTheme } from "@/theme";
-import { toPersianDigits } from "@/utils/rtl";
+} from 'react-native';
+import { useTheme } from '@/theme';
+import { toPersianDigits } from '@/utils/rtl';
 
 export interface ChipProps {
   label: string;
@@ -18,8 +18,9 @@ export interface ChipProps {
   count?: number | string;
   icon?: React.ReactNode;
   onPress?: () => void;
-  size?: "sm" | "md";
-  variant?: "filled" | "outlined" | "subtle";
+  disabled?: boolean;
+  size?: 'sm' | 'md';
+  variant?: 'filled' | 'outlined' | 'subtle';
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
@@ -32,56 +33,57 @@ export const Chip: React.FC<ChipProps> = ({
   count,
   icon,
   onPress,
-  size = "md",
-  variant = "subtle",
+  disabled = false,
+  size = 'md',
+  variant = 'subtle',
   style,
   textStyle,
   accessibilityLabel,
 }) => {
   const theme = useTheme();
-  const accentColor = color || theme.colors.scientificGreen;
+  const accentColor = color || theme.colors.accent;
 
-  const isSmall = size === "sm";
-  const minHeight = isSmall ? 28 : 36;
-  const paddingHorizontal = isSmall ? theme.spacing.sm : theme.spacing.md;
-  const fontSize = isSmall ? 10.5 : 12;
+  const isSmall = size === 'sm';
+  const minHeight = isSmall ? 30 : 36;
+  const paddingHorizontal = isSmall ? theme.spacing.sm + 2 : theme.spacing.md;
+  const fontSize = isSmall ? 11 : 12;
 
-  // Variant styling
   let backgroundColor = theme.colors.chipBackground;
   let borderColor = theme.colors.chipBorder;
-  let textColor = theme.colors.primaryText;
+  let textColor = theme.colors.secondaryText;
 
   if (selected) {
-    if (variant === "filled") {
+    if (variant === 'filled') {
       backgroundColor = accentColor;
       borderColor = accentColor;
-      textColor = "#FFFFFF";
+      textColor = theme.colors.inverseText;
     } else {
-      backgroundColor = `${accentColor}1F`;
+      backgroundColor = `${accentColor}24`;
       borderColor = accentColor;
-      textColor = theme.isDark ? "#FFFFFF" : theme.colors.forestGreen;
+      textColor = theme.colors.primaryText;
     }
-  } else if (variant === "outlined") {
-    backgroundColor = "transparent";
+  } else if (variant === 'outlined') {
+    backgroundColor = 'transparent';
     borderColor = theme.colors.border;
     textColor = theme.colors.secondaryText;
-  } else if (variant === "filled") {
-    backgroundColor = theme.colors.surfaceMuted;
-    borderColor = "transparent";
+  } else if (variant === 'filled') {
+    backgroundColor = theme.colors.surfaceElevated;
+    borderColor = theme.colors.borderSubtle;
     textColor = theme.colors.secondaryText;
   }
 
   const containerStyle: ViewStyle = {
     minHeight,
     paddingHorizontal,
-    paddingVertical: isSmall ? 2 : 4,
+    paddingVertical: isSmall ? 3 : 5,
     borderRadius: theme.borderRadius.full,
-    borderWidth: 1,
+    borderWidth: selected ? 1.25 : 1,
     backgroundColor,
     borderColor,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: disabled ? 0.45 : 1,
   };
 
   const content = (
@@ -111,8 +113,10 @@ export const Chip: React.FC<ChipProps> = ({
             styles.countBadge,
             {
               backgroundColor: selected
-                ? `${accentColor}33`
-                : theme.colors.surfaceMuted,
+                ? variant === 'filled'
+                  ? 'rgba(8, 12, 18, 0.18)'
+                  : `${accentColor}30`
+                : theme.colors.surfaceSubtle,
             },
           ]}
         >
@@ -120,8 +124,12 @@ export const Chip: React.FC<ChipProps> = ({
             style={[
               styles.countText,
               {
-                color: selected ? accentColor : theme.colors.secondaryText,
-                fontFamily: theme.fontFamily.persianRegular,
+                color: selected
+                  ? variant === 'filled'
+                    ? theme.colors.inverseText
+                    : accentColor
+                  : theme.colors.mutedText,
+                fontFamily: theme.fontFamily.persianMedium,
               },
             ]}
           >
@@ -136,14 +144,19 @@ export const Chip: React.FC<ChipProps> = ({
     return (
       <Pressable
         onPress={onPress}
+        disabled={disabled}
         hitSlop={theme.interactive.hitSlopSm}
         style={({ pressed }) => [
           containerStyle,
-          pressed && { opacity: theme.interactive.activeOpacity },
+          pressed &&
+            !disabled && {
+              opacity: 0.85,
+              transform: [{ scale: 0.97 }],
+            },
           style,
         ]}
         accessibilityRole="button"
-        accessibilityState={{ selected }}
+        accessibilityState={{ selected, disabled }}
         accessibilityLabel={accessibilityLabel || label}
       >
         {content}
@@ -172,5 +185,6 @@ const styles = StyleSheet.create({
   },
   countText: {
     fontSize: 10,
+    lineHeight: 14,
   },
 });

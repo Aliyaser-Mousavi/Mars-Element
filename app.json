@@ -6,14 +6,16 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "marselement",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#080C12",
     "ios": {
       "icon": "./assets/icon.png",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "backgroundColor": "#080C12"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#061F24",
+        "backgroundColor": "#080C12",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,11 +31,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#061F24",
+          "backgroundColor": "#080C12",
           "image": "./assets/splash-icon.png",
           "imageWidth": 280,
           "dark": {
-            "backgroundColor": "#061F24",
+            "backgroundColor": "#080C12",
             "image": "./assets/splash-icon.png"
           }
         }

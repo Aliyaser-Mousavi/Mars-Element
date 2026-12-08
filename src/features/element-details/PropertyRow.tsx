@@ -1,15 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '@/theme';
-import { toPersianDigits } from '@/utils';
 import { ScientificValue, ValueOrigin } from '@/types/element';
+import { ltrStyle, toPersianDigits } from '@/utils';
 
 interface PropertyRowProps {
   label: string;
   value?: string | number | null;
-  scientificValue?: ScientificValue<any>;
+  scientificValue?: ScientificValue<string | number>;
   unit?: string;
   isMono?: boolean;
+  isLast?: boolean;
 }
 
 export const PropertyRow: React.FC<PropertyRowProps> = ({
@@ -18,60 +19,83 @@ export const PropertyRow: React.FC<PropertyRowProps> = ({
   scientificValue,
   unit,
   isMono = false,
+  isLast = false,
 }) => {
   const theme = useTheme();
 
-  const ORIGIN_LABELS: Record<ValueOrigin, { text: string; bg: string; color: string }> = {
+  const ORIGIN_LABELS: Record<
+    ValueOrigin,
+    { text: string; bg: string; color: string }
+  > = {
     experimental: {
       text: 'تجربی',
-      bg: theme.isDark ? `${theme.colors.scientificGreen}25` : '#EBF5F0',
-      color: theme.colors.scientificGreen,
+      bg: theme.colors.semantic.successSoft,
+      color: theme.colors.semantic.success,
     },
     estimated: {
       text: 'تخمینی',
-      bg: theme.isDark ? `${theme.colors.goldenAccent}25` : '#FEF7E6',
-      color: theme.colors.goldenAccent,
+      bg: theme.colors.semantic.warningSoft,
+      color: theme.colors.semantic.warning,
     },
     predicted: {
       text: 'پیش‌بینی',
-      bg: theme.isDark ? `${theme.colors.coral}25` : '#FDF2F2',
-      color: theme.colors.coral,
+      bg: theme.colors.semantic.infoSoft,
+      color: theme.colors.semantic.info,
     },
     unknown: {
       text: 'نامشخص',
-      bg: theme.isDark ? theme.colors.surfaceElevated : '#EDF2F7',
-      color: theme.colors.secondaryText,
+      bg: theme.colors.surfaceElevated,
+      color: theme.colors.mutedText,
     },
   };
 
-  let displayValue: string = 'نامشخص';
-  let displayUnit: string = '';
+  let displayValue = 'نامشخص';
+  let displayUnit = '';
   let originBadge: { text: string; bg: string; color: string } | null = null;
+  let isNumericScientific = false;
 
   if (scientificValue !== undefined) {
-    if (scientificValue.value !== null && scientificValue.value !== undefined) {
-      displayValue = typeof scientificValue.value === 'number'
-        ? toPersianDigits(scientificValue.value)
-        : toPersianDigits(String(scientificValue.value));
-      displayUnit = scientificValue.unitFa || scientificValue.unit || '';
-    } else {
-      displayValue = 'نامشخص';
+    if (scientificValue.value !== null && scientificValue.value !== undefined && scientificValue.value !== '') {
+      if (isMono) {
+        displayValue = String(scientificValue.value);
+      } else if (typeof scientificValue.value === 'number') {
+        displayValue = String(scientificValue.value);
+        isNumericScientific = true;
+      } else {
+        displayValue = toPersianDigits(String(scientificValue.value));
+      }
+      displayUnit = scientificValue.unit || scientificValue.unitFa || '';
     }
 
     if (scientificValue.origin && scientificValue.origin !== 'experimental') {
       originBadge = ORIGIN_LABELS[scientificValue.origin] || null;
     }
-  } else if (value !== undefined && value !== null) {
-    displayValue = typeof value === 'number' ? toPersianDigits(value) : toPersianDigits(String(value));
+  } else if (value !== undefined && value !== null && String(value).trim() !== '') {
+    if (isMono) {
+      displayValue = String(value);
+    } else if (typeof value === 'number') {
+      displayValue = toPersianDigits(value);
+    } else {
+      displayValue = toPersianDigits(String(value));
+    }
     if (unit) {
       displayUnit = unit;
     }
   }
 
   const isUnavailable = displayValue === 'نامشخص';
+  const useLtrValue = !isUnavailable && (isMono || isNumericScientific);
 
   return (
-    <View style={[styles.container, { borderBottomColor: theme.colors.separator }]}>
+    <View
+      style={[
+        styles.container,
+        {
+          borderBottomColor: theme.colors.separator,
+          borderBottomWidth: isLast ? 0 : 1,
+        },
+      ]}
+    >
       <Text
         style={[
           styles.label,
@@ -84,9 +108,17 @@ export const PropertyRow: React.FC<PropertyRowProps> = ({
         {label}
       </Text>
 
-      <View style={styles.valueContainer}>
-        {originBadge && (
-          <View style={[styles.originBadge, { backgroundColor: originBadge.bg }]}>
+      <View style={styles.valueCluster}>
+        {originBadge ? (
+          <View
+            style={[
+              styles.originBadge,
+              {
+                backgroundColor: originBadge.bg,
+                borderColor: `${originBadge.color}40`,
+              },
+            ]}
+          >
             <Text
               style={[
                 styles.originBadgeText,
@@ -99,22 +131,50 @@ export const PropertyRow: React.FC<PropertyRowProps> = ({
               {originBadge.text}
             </Text>
           </View>
-        )}
+        ) : null}
 
-        <Text
-          style={[
-            styles.value,
-            {
-              color: isUnavailable ? theme.colors.secondaryText : theme.colors.primaryText,
-              fontFamily: isMono ? theme.fontFamily.latinScientific : theme.fontFamily.persianSemiBold,
-              opacity: isUnavailable ? 0.6 : 1,
-            },
-            isMono && styles.monoText,
-          ]}
-        >
-          {displayValue}
-          {displayUnit ? ` ${displayUnit}` : ''}
-        </Text>
+        <View style={[styles.valueTextWrap, useLtrValue && styles.ltrWrap]}>
+          <Text
+            style={[
+              styles.value,
+              useLtrValue
+                ? [
+                    theme.typography.scientificValue,
+                    ltrStyle,
+                    {
+                      color: theme.colors.primaryText,
+                      fontFamily: isMono
+                        ? theme.fontFamily.latinMono
+                        : theme.fontFamily.latinScientific,
+                    },
+                  ]
+                : {
+                    color: isUnavailable
+                      ? theme.colors.mutedText
+                      : theme.colors.primaryText,
+                    fontFamily: theme.fontFamily.persianSemiBold,
+                    textAlign: 'left',
+                  },
+            ]}
+          >
+            {displayValue}
+          </Text>
+          {!isUnavailable && displayUnit ? (
+            <Text
+              style={[
+                styles.unitText,
+                {
+                  color: theme.colors.mutedText,
+                  fontFamily: /^[A-Za-z0-9()/\s·°]+$/.test(displayUnit)
+                    ? theme.fontFamily.latinScientific
+                    : theme.fontFamily.persianRegular,
+                },
+              ]}
+            >
+              {displayUnit}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -125,37 +185,50 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
+    paddingVertical: 11,
+    gap: 12,
   },
   label: {
     fontSize: 12.5,
     flex: 1,
     textAlign: 'right',
-    lineHeight: 18,
+    lineHeight: 19,
   },
-  valueContainer: {
+  valueCluster: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: 6,
     flexShrink: 1,
+    maxWidth: '58%',
+  },
+  valueTextWrap: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 5,
+    flexShrink: 1,
+  },
+  ltrWrap: {
+    direction: 'ltr',
   },
   value: {
     fontSize: 13,
-    textAlign: 'left',
-    lineHeight: 18,
+    lineHeight: 19,
   },
-  monoText: {
-    direction: 'ltr',
-    fontWeight: '600',
+  unitText: {
+    fontSize: 11,
+    lineHeight: 16,
   },
   originBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 0.8,
   },
   originBadgeText: {
     fontSize: 9.5,
+    lineHeight: 13,
   },
 });

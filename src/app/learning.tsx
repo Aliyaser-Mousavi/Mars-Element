@@ -1,34 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { ScreenContainer } from '../components';
+  AppTopBar,
+  Card,
+  ErrorState,
+  LoadingState,
+  ScreenContainer,
+  SectionHeader,
+} from '@/components';
 import {
   FlashcardView,
   LearningDashboard,
   MatchingGameView,
   QuizCard,
   QuizResultView,
-} from '../features/learning';
-import { elementRepository } from '../services/elementService';
+} from '@/features/learning';
+import { elementRepository } from '@/services/elementService';
 import {
   LearningProgress,
   learningProgressStorage,
-} from '../services/learningStorageService';
+} from '@/services/learningStorageService';
 import {
   DifficultyLevel,
+  generateQuizQuestions,
   QuizQuestion,
   QuizType,
-  generateQuizQuestions,
-} from '../services/quizGeneratorService';
-import { useTheme } from '../theme';
-import { toPersianDigits } from '../utils/rtl';
+} from '@/services/quizGeneratorService';
+import { useTheme } from '@/theme';
+import { toPersianDigits } from '@/utils/rtl';
 
 type ActiveMode = 'home' | 'quiz' | 'flashcards' | 'game' | 'results';
 
@@ -36,7 +37,7 @@ interface QuizTypeItem {
   id: QuizType;
   titleFa: string;
   descFa: string;
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
   tagFa: string;
 }
 
@@ -91,15 +92,26 @@ const DIFFICULTY_LEVELS: { id: DifficultyLevel; label: string; sub: string }[] =
   { id: 'advanced', label: 'پیشرفته', sub: 'کل ۱۱۸ عنصر' },
 ];
 
+const MODE_TITLES: Record<ActiveMode, { title: string; subtitle: string }> = {
+  home: { title: 'مرکز آموزش شیمی', subtitle: 'یادگیری تعاملی و خودآزمایی' },
+  quiz: { title: 'آزمون موضوعی', subtitle: 'پاسخ‌گویی و تحلیل علمی' },
+  results: { title: 'کارنامه آزمون', subtitle: 'نتایج و مرور پاسخ‌ها' },
+  flashcards: { title: 'فلش‌کارت عناصر', subtitle: 'مرور پشت و روی ۱۱۸ عنصر' },
+  game: { title: 'جفت‌سازی سریع', subtitle: 'تطبیق نام و نماد شیمیایی' },
+};
+
 export default function LearningScreen() {
   const router = useRouter();
   const theme = useTheme();
 
   const [mode, setMode] = useState<ActiveMode>('home');
   const [progress, setProgress] = useState<LearningProgress | null>(null);
+  const [isLoadingProgress, setIsLoadingProgress] = useState(true);
+  const [progressError, setProgressError] = useState<string | null>(null);
 
   // Quiz setup & state
-  const [selectedQuizType, setSelectedQuizType] = useState<QuizType>('guess-element');
+  const [selectedQuizType, setSelectedQuizType] =
+    useState<QuizType>('guess-element');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('beginner');
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
@@ -111,17 +123,32 @@ export default function LearningScreen() {
   const [allElements] = useState(() => elementRepository.getAllElements());
   const [cardIdx, setCardIdx] = useState(0);
 
-  // Load progress on mount
-  useEffect(() => {
-    learningProgressStorage.getProgress().then(setProgress);
+  const loadProgress = useCallback(async () => {
+    setIsLoadingProgress(true);
+    setProgressError(null);
+    try {
+      const data = await learningProgressStorage.getProgress();
+      setProgress(data);
+    } catch {
+      setProgressError('خطا در بازیابی اطلاعات پیشرفت یادگیری.');
+    } finally {
+      setIsLoadingProgress(false);
+    }
   }, []);
 
+  useEffect(() => {
+    loadProgress();
+  }, [loadProgress]);
+
   const refreshProgress = async () => {
-    const updated = await learningProgressStorage.getProgress();
-    setProgress(updated);
+    try {
+      const updated = await learningProgressStorage.getProgress();
+      setProgress(updated);
+    } catch {
+      // Preserve current state if refresh fails transiently
+    }
   };
 
-  // Start a Quiz
   const handleStartQuiz = (type: QuizType) => {
     setSelectedQuizType(type);
     const generated = generateQuizQuestions(type, difficulty, 5);
@@ -150,309 +177,409 @@ export default function LearningScreen() {
       setSelectedOption(null);
       setHasSubmitted(false);
     } else {
-      // Quiz finished -> Record results
       const correctCount = questions.filter(
         (q) => userAnswers[q.id] === q.correctAnswer
       ).length;
-      await learningProgressStorage.recordQuizResult(questions.length, correctCount);
-      await refreshProgress();
+      const updated = await learningProgressStorage.recordQuizResult(
+        questions.length,
+        correctCount
+      );
+      setProgress(updated);
       setMode('results');
     }
   };
 
-  // Flashcard Actions
   const handleMarkKnownCard = async () => {
     const el = allElements[cardIdx];
-    await learningProgressStorage.markFlashcardKnown(el.identity.atomicNumber);
-    await refreshProgress();
+    const updated = await learningProgressStorage.markFlashcardKnown(
+      el.identity.atomicNumber
+    );
+    setProgress(updated);
   };
 
+  const handleMatchingFinish = async (
+    correctMatches: number,
+    totalAttempts: number
+  ) => {
+    const updated = await learningProgressStorage.recordQuizResult(
+      totalAttempts,
+      correctMatches
+    );
+    setProgress(updated);
+  };
+
+  const headerMeta = MODE_TITLES[mode];
+
   return (
-    <ScreenContainer scrollable={mode === 'home' || mode === 'results'}>
-      {/* Top Header Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={[
-            styles.backBtn,
-            {
-              backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.lightGreen,
-              borderColor: theme.colors.border,
-            },
-          ]}
-          onPress={() => {
-            if (mode !== 'home') {
-              setMode('home');
-            } else {
-              router.replace('/');
-            }
-          }}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name="arrow-forward-outline"
-            size={16}
-            color={theme.colors.forestGreen}
-          />
-          <Text style={[styles.backText, { color: theme.colors.forestGreen }]}>
-            {mode === 'home' ? 'جدول تناوبی' : 'خانه آموزش'}
-          </Text>
-        </TouchableOpacity>
-
-        <View style={styles.titleWrap}>
-          <Text style={[styles.screenTitle, { color: theme.colors.primaryText }]}>
-            مرکز آموزش شیمی
-          </Text>
-          <Text style={[styles.screenSubtitle, { color: theme.colors.secondaryText }]}>
-            یادگیری تعاملی و خودآزمایی
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.streakBadgeTop,
-            {
-              backgroundColor: theme.isDark ? 'rgba(217, 119, 6, 0.18)' : '#FEF3C7',
-            },
-          ]}
-        >
-          <Ionicons name="flame" size={16} color="#D97706" />
-          <Text style={styles.streakBadgeText}>
-            {toPersianDigits(progress?.currentStreakDays ?? 1)}
-          </Text>
-        </View>
-      </View>
-
-      {/* MODE 1: Learning Home Dashboard & Menus */}
-      {mode === 'home' && progress && (
-        <View style={styles.homeContainer}>
-          <LearningDashboard progress={progress} />
-
-          {/* Quick Interactive Modes (Flashcards & Matching Game) */}
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="sparkles" size={16} color={theme.colors.forestGreen} />
-            <Text style={[styles.sectionHeader, { color: theme.colors.primaryText }]}>
-              فعالیت‌های یادگیری تعاملی
-            </Text>
-          </View>
-
-          <View style={styles.interactiveGrid}>
-            {/* Flashcards */}
-            <TouchableOpacity
-              style={[
-                styles.interactiveCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={() => {
-                setCardIdx(0);
-                setMode('flashcards');
-              }}
-            >
-              <View
-                style={[
-                  styles.interactiveIcon,
-                  { backgroundColor: theme.isDark ? 'rgba(219, 39, 119, 0.18)' : '#FCE7F3' },
-                ]}
-              >
-                <Ionicons name="albums-outline" size={24} color="#DB2777" />
-              </View>
-              <Text style={[styles.interactiveTitle, { color: theme.colors.primaryText }]}>
-                فلش‌کارت‌های عناصر
-              </Text>
-              <Text style={[styles.interactiveDesc, { color: theme.colors.secondaryText }]}>
-                مرور پشت و روی ۱۱۸ عنصر شیمیایی
-              </Text>
-              <View style={styles.cardActionPill}>
-                <Text style={styles.actionPillText}>شروع مرور</Text>
-                <Ionicons name="arrow-back" size={12} color={theme.colors.scientificGreen} />
-              </View>
-            </TouchableOpacity>
-
-            {/* Matching Game */}
-            <TouchableOpacity
-              style={[
-                styles.interactiveCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
-                },
-              ]}
-              activeOpacity={0.8}
-              onPress={() => setMode('game')}
-            >
-              <View
-                style={[
-                  styles.interactiveIcon,
-                  { backgroundColor: theme.isDark ? 'rgba(217, 119, 6, 0.18)' : '#FEF3C7' },
-                ]}
-              >
-                <Ionicons name="game-controller-outline" size={24} color="#D97706" />
-              </View>
-              <Text style={[styles.interactiveTitle, { color: theme.colors.primaryText }]}>
-                بازی جفت‌سازی سریع
-              </Text>
-              <Text style={[styles.interactiveDesc, { color: theme.colors.secondaryText }]}>
-                تطبیق سرعتی نام و نمادهای شیمیایی
-              </Text>
-              <View style={styles.cardActionPill}>
-                <Text style={styles.actionPillText}>شروع بازی</Text>
-                <Ionicons name="arrow-back" size={12} color={theme.colors.scientificGreen} />
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {/* Difficulty Level Switcher */}
+    <ScreenContainer
+      scrollable={mode !== 'flashcards'}
+      contentContainerStyle={styles.containerPadding}
+    >
+      <AppTopBar
+        title={headerMeta.title}
+        subtitle={headerMeta.subtitle}
+        onBack={() => {
+          if (mode !== 'home') {
+            setMode('home');
+          } else {
+            router.replace('/');
+          }
+        }}
+        backLabel={mode === 'home' ? 'جدول' : 'آموزش'}
+        rightSlot={
           <View
             style={[
-              styles.difficultyCard,
+              styles.streakBadgeTop,
               {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
+                backgroundColor: theme.colors.semantic.warningSoft,
+                borderColor: `${theme.colors.goldenAccent}45`,
               },
             ]}
           >
-            <View style={styles.diffHeaderRow}>
-              <Ionicons name="speedometer-outline" size={16} color={theme.colors.forestGreen} />
-              <Text style={[styles.diffSectionTitle, { color: theme.colors.primaryText }]}>
-                سطح دشواری آزمون‌ها
-              </Text>
-            </View>
-
-            <View style={styles.diffRow}>
-              {DIFFICULTY_LEVELS.map((lvl) => {
-                const active = difficulty === lvl.id;
-                return (
-                  <TouchableOpacity
-                    key={lvl.id}
-                    style={[
-                      styles.diffBtn,
-                      {
-                        backgroundColor: active
-                          ? theme.colors.scientificGreen
-                          : theme.isDark
-                          ? 'rgba(255, 255, 255, 0.05)'
-                          : '#F8FAFC',
-                        borderColor: active
-                          ? theme.colors.scientificGreen
-                          : theme.colors.border,
-                      },
-                    ]}
-                    activeOpacity={0.7}
-                    onPress={() => setDifficulty(lvl.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.diffBtnLabel,
-                        {
-                          color: active ? '#FFFFFF' : theme.colors.primaryText,
-                        },
-                      ]}
-                    >
-                      {lvl.label}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.diffBtnSub,
-                        {
-                          color: active ? 'rgba(255, 255, 255, 0.85)' : theme.colors.secondaryText,
-                        },
-                      ]}
-                    >
-                      {lvl.sub}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Quiz Modules Grid */}
-          <View style={styles.sectionHeaderRow}>
-            <Ionicons name="school-outline" size={16} color={theme.colors.forestGreen} />
-            <Text style={[styles.sectionHeader, { color: theme.colors.primaryText }]}>
-              آزمون‌های موضوعی شیمی
+            <Ionicons
+              name="flame"
+              size={14}
+              color={theme.colors.goldenAccent}
+            />
+            <Text
+              style={[
+                styles.streakBadgeText,
+                {
+                  color: theme.colors.goldenAccent,
+                  fontFamily: theme.fontFamily.persianBold,
+                },
+              ]}
+            >
+              {toPersianDigits(progress?.currentStreakDays ?? 1)}
             </Text>
           </View>
+        }
+      />
 
-          <View style={styles.quizList}>
-            {QUIZ_TYPES.map((qt) => (
-              <TouchableOpacity
-                key={qt.id}
-                style={[
-                  styles.quizRowCard,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.border,
-                  },
-                ]}
-                activeOpacity={0.7}
-                onPress={() => handleStartQuiz(qt.id)}
+      {/* MODE 1: Learning Home Dashboard */}
+      {mode === 'home' ? (
+        isLoadingProgress ? (
+          <LoadingState message="در حال بارگذاری کارنامه و پیشرفت..." />
+        ) : progressError || !progress ? (
+          <ErrorState
+            title="عدم دسترسی به آمار پیشرفت"
+            message={progressError ?? 'اطلاعات یادگیری بارگذاری نشد.'}
+            onRetry={loadProgress}
+          />
+        ) : (
+          <View style={styles.homeContainer}>
+            <LearningDashboard progress={progress} />
+
+            <SectionHeader
+              title="فعالیت‌های تعاملی"
+              subtitle="مرور با فلش‌کارت و تطبیق سریع"
+              icon={
+                <Ionicons
+                  name="sparkles-outline"
+                  size={17}
+                  color={theme.colors.accent}
+                />
+              }
+              style={styles.sectionHeader}
+            />
+
+            <View style={styles.interactiveGrid}>
+              <Card
+                variant="outlined"
+                padding="md"
+                onPress={() => {
+                  setCardIdx(0);
+                  setMode('flashcards');
+                }}
+                style={styles.interactiveCard}
+                accessibilityLabel="شروع فلش‌کارت‌های عناصر"
               >
                 <View
                   style={[
-                    styles.quizIconBox,
+                    styles.interactiveIcon,
                     {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(38, 125, 104, 0.2)'
-                        : theme.colors.lightGreen,
+                      backgroundColor: `${theme.colors.purple}1C`,
+                      borderColor: `${theme.colors.purple}45`,
                     },
                   ]}
                 >
                   <Ionicons
-                    name={qt.icon as any}
+                    name="albums-outline"
                     size={22}
-                    color={theme.colors.scientificGreen}
+                    color={theme.colors.purple}
                   />
                 </View>
+                <Text
+                  style={[
+                    theme.typography.titleMedium,
+                    styles.interactiveTitle,
+                    { color: theme.colors.primaryText },
+                  ]}
+                >
+                  فلش‌کارت‌ها
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    styles.interactiveDesc,
+                    { color: theme.colors.secondaryText },
+                  ]}
+                >
+                  مرور پشت و روی ۱۱۸ عنصر
+                </Text>
+                <View style={styles.cardActionPill}>
+                  <Text
+                    style={[
+                      theme.typography.caption,
+                      {
+                        color: theme.colors.accent,
+                        fontFamily: theme.fontFamily.persianBold,
+                      },
+                    ]}
+                  >
+                    شروع مرور
+                  </Text>
+                  <Ionicons
+                    name="arrow-back"
+                    size={12}
+                    color={theme.colors.accent}
+                  />
+                </View>
+              </Card>
 
-                <View style={styles.quizInfoCol}>
-                  <View style={styles.quizTitleRow}>
-                    <Text style={[styles.quizTitle, { color: theme.colors.primaryText }]}>
-                      {qt.titleFa}
-                    </Text>
-                    <View
+              <Card
+                variant="outlined"
+                padding="md"
+                onPress={() => setMode('game')}
+                style={styles.interactiveCard}
+                accessibilityLabel="شروع بازی جفت‌سازی سریع"
+              >
+                <View
+                  style={[
+                    styles.interactiveIcon,
+                    {
+                      backgroundColor: theme.colors.semantic.warningSoft,
+                      borderColor: `${theme.colors.goldenAccent}45`,
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="game-controller-outline"
+                    size={22}
+                    color={theme.colors.goldenAccent}
+                  />
+                </View>
+                <Text
+                  style={[
+                    theme.typography.titleMedium,
+                    styles.interactiveTitle,
+                    { color: theme.colors.primaryText },
+                  ]}
+                >
+                  جفت‌سازی سریع
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    styles.interactiveDesc,
+                    { color: theme.colors.secondaryText },
+                  ]}
+                >
+                  تطبیق نام و نماد شیمیایی
+                </Text>
+                <View style={styles.cardActionPill}>
+                  <Text
+                    style={[
+                      theme.typography.caption,
+                      {
+                        color: theme.colors.accent,
+                        fontFamily: theme.fontFamily.persianBold,
+                      },
+                    ]}
+                  >
+                    شروع بازی
+                  </Text>
+                  <Ionicons
+                    name="arrow-back"
+                    size={12}
+                    color={theme.colors.accent}
+                  />
+                </View>
+              </Card>
+            </View>
+
+            {/* Difficulty Switcher */}
+            <Card variant="outlined" padding="md" style={styles.difficultyCard}>
+              <View style={styles.diffHeaderRow}>
+                <Ionicons
+                  name="speedometer-outline"
+                  size={16}
+                  color={theme.colors.accent}
+                />
+                <Text
+                  style={[
+                    theme.typography.subtitle,
+                    { color: theme.colors.primaryText },
+                  ]}
+                >
+                  سطح دشواری آزمون‌ها
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.diffSegmentWrap,
+                  {
+                    backgroundColor: theme.colors.surfaceSubtle,
+                    borderColor: theme.colors.border,
+                  },
+                ]}
+              >
+                {DIFFICULTY_LEVELS.map((lvl) => {
+                  const active = difficulty === lvl.id;
+                  return (
+                    <Pressable
+                      key={lvl.id}
+                      onPress={() => setDifficulty(lvl.id)}
                       style={[
-                        styles.quizTagBadge,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(255, 255, 255, 0.06)'
-                            : 'rgba(0, 0, 0, 0.04)',
+                        styles.diffBtn,
+                        active && {
+                          backgroundColor: theme.colors.surfaceElevated,
+                          borderColor: theme.colors.accentBorder,
                         },
                       ]}
                     >
                       <Text
                         style={[
-                          styles.quizTagText,
-                          { color: theme.colors.secondaryText },
+                          styles.diffBtnLabel,
+                          {
+                            color: active
+                              ? theme.colors.accent
+                              : theme.colors.primaryText,
+                            fontFamily: active
+                              ? theme.fontFamily.persianBold
+                              : theme.fontFamily.persianMedium,
+                          },
                         ]}
                       >
-                        {qt.tagFa}
+                        {lvl.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.diffBtnSub,
+                          {
+                            color: active
+                              ? theme.colors.secondaryText
+                              : theme.colors.mutedText,
+                            fontFamily: theme.fontFamily.persianRegular,
+                          },
+                        ]}
+                      >
+                        {lvl.sub}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Card>
+
+            <SectionHeader
+              title="آزمون‌های موضوعی شیمی"
+              subtitle="۵ پرسش تصادفی در سطح انتخاب‌شده"
+              icon={
+                <Ionicons
+                  name="school-outline"
+                  size={17}
+                  color={theme.colors.oceanBlue}
+                />
+              }
+              style={styles.sectionHeader}
+            />
+
+            <View style={styles.quizList}>
+              {QUIZ_TYPES.map((qt) => (
+                <Card
+                  key={qt.id}
+                  variant="outlined"
+                  padding="md"
+                  onPress={() => handleStartQuiz(qt.id)}
+                  style={styles.quizRowCard}
+                  accessibilityLabel={`${qt.titleFa}، ${qt.descFa}`}
+                >
+                  <View style={styles.quizRowInner}>
+                    <View
+                      style={[
+                        styles.quizIconBox,
+                        {
+                          backgroundColor: theme.colors.accentSoft,
+                          borderColor: theme.colors.accentBorder,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={qt.icon}
+                        size={20}
+                        color={theme.colors.accent}
+                      />
+                    </View>
+
+                    <View style={styles.quizInfoCol}>
+                      <View style={styles.quizTitleRow}>
+                        <Text
+                          style={[
+                            theme.typography.titleMedium,
+                            { color: theme.colors.primaryText },
+                          ]}
+                        >
+                          {qt.titleFa}
+                        </Text>
+                        <View
+                          style={[
+                            styles.quizTagBadge,
+                            {
+                              backgroundColor: theme.colors.surfaceSubtle,
+                              borderColor: theme.colors.borderSubtle,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.quizTagText,
+                              {
+                                color: theme.colors.secondaryText,
+                                fontFamily: theme.fontFamily.persianMedium,
+                              },
+                            ]}
+                          >
+                            {qt.tagFa}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text
+                        style={[
+                          theme.typography.caption,
+                          { color: theme.colors.secondaryText, textAlign: 'right' },
+                        ]}
+                      >
+                        {qt.descFa}
                       </Text>
                     </View>
+
+                    <Ionicons
+                      name="chevron-back"
+                      size={17}
+                      color={theme.colors.mutedText}
+                    />
                   </View>
-                  <Text style={[styles.quizDesc, { color: theme.colors.secondaryText }]}>
-                    {qt.descFa}
-                  </Text>
-                </View>
-
-                <Ionicons
-                  name="chevron-back"
-                  size={18}
-                  color={theme.colors.secondaryText}
-                />
-              </TouchableOpacity>
-            ))}
+                </Card>
+              ))}
+            </View>
           </View>
+        )
+      ) : null}
 
-          <View style={{ height: 40 }} />
-        </View>
-      )}
-
-      {/* MODE 2: Active Quiz Card */}
-      {mode === 'quiz' && questions.length > 0 && (
+      {/* MODE 2: Active Quiz */}
+      {mode === 'quiz' && questions.length > 0 ? (
         <QuizCard
           question={questions[currentQuestionIdx]}
           questionNumber={currentQuestionIdx + 1}
@@ -463,25 +590,30 @@ export default function LearningScreen() {
           onSubmit={handleSubmitQuestion}
           onNext={handleNextQuestion}
         />
-      )}
+      ) : null}
 
-      {/* MODE 3: Quiz Results Screen */}
-      {mode === 'results' && (
+      {/* MODE 3: Quiz Results */}
+      {mode === 'results' ? (
         <QuizResultView
           questions={questions}
           userAnswers={userAnswers}
           onRestart={() => handleStartQuiz(selectedQuizType)}
-          onBackToDashboard={() => setMode('home')}
+          onBackToDashboard={async () => {
+            await refreshProgress();
+            setMode('home');
+          }}
         />
-      )}
+      ) : null}
 
       {/* MODE 4: Flashcards */}
-      {mode === 'flashcards' && (
+      {mode === 'flashcards' ? (
         <FlashcardView
           element={allElements[cardIdx]}
           isKnown={
             progress
-              ? progress.knownCards.includes(allElements[cardIdx].identity.atomicNumber)
+              ? progress.knownCards.includes(
+                  allElements[cardIdx].identity.atomicNumber
+                )
               : false
           }
           onMarkKnown={handleMarkKnownCard}
@@ -494,82 +626,46 @@ export default function LearningScreen() {
           currentIndex={cardIdx}
           totalCards={allElements.length}
         />
-      )}
+      ) : null}
 
-      {/* MODE 5: Interactive Game */}
-      {mode === 'game' && (
+      {/* MODE 5: Matching Game */}
+      {mode === 'game' ? (
         <MatchingGameView
-          onBack={() => setMode('home')}
-          onFinish={async (_score) => {
-            await learningProgressStorage.recordQuizResult(6, 6);
+          onBack={async () => {
             await refreshProgress();
             setMode('home');
           }}
+          onFinish={handleMatchingFinish}
         />
-      )}
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    paddingBottom: 8,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  backText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  titleWrap: {
-    alignItems: 'center',
-  },
-  screenTitle: {
-    fontSize: 15,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  screenSubtitle: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 1,
+  containerPadding: {
+    padding: 16,
+    paddingBottom: 32,
   },
   streakBadgeTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 14,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   streakBadgeText: {
     fontSize: 12,
-    fontFamily: 'Vazirmatn-Bold',
-    color: '#D97706',
   },
   homeContainer: {
-    paddingBottom: 20,
     gap: 12,
-  },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    paddingBottom: 20,
   },
   sectionHeader: {
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Bold',
+    marginTop: 6,
+    marginBottom: 2,
   },
   interactiveGrid: {
     flexDirection: 'row',
@@ -577,107 +673,80 @@ const styles = StyleSheet.create({
   },
   interactiveCard: {
     flex: 1,
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
+    gap: 4,
   },
   interactiveIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   interactiveTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
     textAlign: 'center',
   },
   interactiveDesc: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Regular',
     textAlign: 'center',
-    marginTop: 3,
-    lineHeight: 16,
   },
   cardActionPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    marginTop: 8,
-  },
-  actionPillText: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Bold',
-    color: '#267D68',
+    marginTop: 6,
   },
   difficultyCard: {
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
-    gap: 8,
+    gap: 10,
   },
   diffHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  diffSectionTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  diffRow: {
+  diffSegmentWrap: {
     flexDirection: 'row',
-    gap: 6,
+    padding: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 4,
   },
   diffBtn: {
     flex: 1,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'transparent',
     alignItems: 'center',
-    borderWidth: 1.5,
   },
   diffBtnLabel: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
+    fontSize: 12,
   },
   diffBtnSub: {
     fontSize: 9.5,
-    fontFamily: 'Vazirmatn-Regular',
     marginTop: 2,
   },
   quizList: {
     gap: 8,
   },
-  quizRowCard: {
+  quizRowCard: {},
+  quizRowInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 14,
-    padding: 12,
-    borderWidth: 1,
     gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
   },
   quizIconBox: {
     width: 42,
     height: 42,
-    borderRadius: 21,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   quizInfoCol: {
     flex: 1,
+    gap: 3,
   },
   quizTitleRow: {
     flexDirection: 'row',
@@ -685,22 +754,13 @@ const styles = StyleSheet.create({
     gap: 6,
     flexWrap: 'wrap',
   },
-  quizTitle: {
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
   quizTagBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
     borderRadius: 6,
+    borderWidth: 1,
   },
   quizTagText: {
     fontSize: 9.5,
-    fontFamily: 'Vazirmatn-Medium',
-  },
-  quizDesc: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 2,
   },
 });

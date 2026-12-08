@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme';
 
@@ -28,20 +28,22 @@ export const ExpandableSection: React.FC<ExpandableSectionProps> = ({
         {
           backgroundColor: theme.colors.card,
           borderColor: theme.colors.cardBorder,
-          borderRadius: theme.borderRadius.md,
+          borderRadius: theme.layout.cardBorderRadius,
         },
       ]}
     >
-      <TouchableOpacity
-        style={[
+      <Pressable
+        style={({ pressed }) => [
           styles.header,
           {
-            backgroundColor: theme.colors.card,
+            backgroundColor: pressed
+              ? theme.colors.surfaceElevated
+              : theme.colors.card,
           },
         ]}
-        activeOpacity={theme.interactive.activeOpacity}
         onPress={() => setExpanded((prev) => !prev)}
         accessibilityRole="button"
+        accessibilityState={{ expanded }}
         accessibilityLabel={`${title}، ${expanded ? 'بستن بخش' : 'باز کردن بخش'}`}
       >
         <View style={styles.titleRow}>
@@ -49,14 +51,15 @@ export const ExpandableSection: React.FC<ExpandableSectionProps> = ({
             style={[
               styles.iconWrapper,
               {
-                backgroundColor: theme.isDark ? `${theme.colors.scientificGreen}20` : theme.colors.lightGreen,
+                backgroundColor: theme.colors.accentSoft,
+                borderColor: theme.colors.accentBorder,
               },
             ]}
           >
             <Ionicons
               name={iconName}
               size={16}
-              color={theme.colors.scientificGreen}
+              color={theme.colors.accent}
             />
           </View>
           <Text
@@ -75,7 +78,8 @@ export const ExpandableSection: React.FC<ExpandableSectionProps> = ({
               style={[
                 styles.badge,
                 {
-                  backgroundColor: theme.isDark ? `${theme.colors.goldenAccent}25` : theme.colors.lightGreen,
+                  backgroundColor: theme.colors.surfaceElevated,
+                  borderColor: theme.colors.border,
                 },
               ]}
             >
@@ -83,7 +87,7 @@ export const ExpandableSection: React.FC<ExpandableSectionProps> = ({
                 style={[
                   styles.badgeText,
                   {
-                    color: theme.isDark ? theme.colors.goldenAccent : theme.colors.forestGreen,
+                    color: theme.colors.secondaryText,
                     fontFamily: theme.fontFamily.persianMedium,
                   },
                 ]}
@@ -99,9 +103,9 @@ export const ExpandableSection: React.FC<ExpandableSectionProps> = ({
           size={18}
           color={theme.colors.secondaryText}
         />
-      </TouchableOpacity>
+      </Pressable>
 
-      {expanded && (
+      {expanded ? (
         <View
           style={[
             styles.content,
@@ -112,7 +116,7 @@ export const ExpandableSection: React.FC<ExpandableSectionProps> = ({
         >
           {children}
         </View>
-      )}
+      ) : null}
     </View>
   );
 };
@@ -122,11 +126,6 @@ const styles = StyleSheet.create({
     marginVertical: 5,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
   },
   header: {
     flexDirection: 'row',
@@ -142,20 +141,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconWrapper: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 8,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 13.5,
-    lineHeight: 19,
+    lineHeight: 20,
   },
   badge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 6,
+    borderWidth: 1,
     marginStart: 4,
   },
   badgeText: {

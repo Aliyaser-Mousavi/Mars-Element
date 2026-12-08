@@ -27,15 +27,16 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         style={[
           styles.iconCircle,
           {
-            backgroundColor: `${theme.colors.coral}20`,
+            backgroundColor: theme.colors.semantic.errorSoft,
+            borderColor: `${theme.colors.semantic.error}55`,
             borderRadius: theme.borderRadius.full,
           },
         ]}
       >
         <Ionicons
           name="alert-circle-outline"
-          size={42}
-          color={theme.colors.coral}
+          size={theme.iconSize.xl + 4}
+          color={theme.colors.semantic.error}
         />
       </View>
 
@@ -43,7 +44,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         style={[
           theme.typography.sectionHeading,
           styles.title,
-          { color: theme.colors.primaryText, marginTop: theme.spacing.md },
+          { color: theme.colors.primaryText, marginTop: theme.spacing.lg },
         ]}
       >
         {title}
@@ -80,8 +81,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconCircle: {
-    width: 80,
-    height: 80,
+    width: 72,
+    height: 72,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -90,7 +92,6 @@ const styles = StyleSheet.create({
   },
   message: {
     textAlign: 'center',
-    maxWidth: 280,
+    maxWidth: 290,
   },
 });
-

@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Pressable,
   StyleProp,
-  StyleSheet,
   View,
   ViewStyle,
 } from 'react-native';
@@ -16,6 +15,8 @@ export interface CardProps {
   accentColor?: string;
   accentPosition?: 'start' | 'top' | 'none';
   padding?: 'none' | 'sm' | 'md' | 'lg' | 'xl';
+  selected?: boolean;
+  disabled?: boolean;
   accessibilityLabel?: string;
 }
 
@@ -27,21 +28,36 @@ export const Card: React.FC<CardProps> = ({
   accentColor,
   accentPosition = 'none',
   padding = 'lg',
+  selected = false,
+  disabled = false,
   accessibilityLabel,
 }) => {
   const theme = useTheme();
 
   const getBackgroundColor = () => {
+    if (selected) return theme.colors.surfaceElevated;
     switch (variant) {
       case 'elevated':
         return theme.colors.surfaceElevated;
       case 'muted':
-        return theme.colors.surfaceMuted;
+        return theme.colors.surfaceSubtle;
       case 'flat':
         return theme.colors.card;
       case 'outlined':
       default:
         return theme.colors.card;
+    }
+  };
+
+  const getBorderColor = () => {
+    if (selected) return accentColor || theme.colors.accentBorder;
+    switch (variant) {
+      case 'elevated':
+        return theme.colors.borderStrong;
+      case 'muted':
+        return theme.colors.borderSubtle;
+      default:
+        return theme.colors.cardBorder;
     }
   };
 
@@ -61,19 +77,24 @@ export const Card: React.FC<CardProps> = ({
     }
   };
 
-  const shadowStyle = variant === 'elevated' ? theme.shadows.sm : undefined;
+  const shadowStyle =
+    selected && accentColor
+      ? theme.shadows.glow
+      : variant === 'elevated'
+      ? theme.shadows.sm
+      : undefined;
 
   const cardStyle: ViewStyle = {
     backgroundColor: getBackgroundColor(),
-    borderRadius: theme.borderRadius.md,
-    borderWidth: variant === 'flat' ? 0 : 1,
-    borderColor: theme.colors.cardBorder,
+    borderRadius: theme.layout.cardBorderRadius,
+    borderWidth: variant === 'flat' && !selected ? 0 : 1,
+    borderColor: getBorderColor(),
     padding: getPadding(),
     ...(accentColor && accentPosition === 'start'
-      ? { borderStartColor: accentColor, borderStartWidth: 4 }
+      ? { borderStartColor: accentColor, borderStartWidth: 3 }
       : {}),
     ...(accentColor && accentPosition === 'top'
-      ? { borderTopColor: accentColor, borderTopWidth: 4 }
+      ? { borderTopColor: accentColor, borderTopWidth: 3 }
       : {}),
     ...shadowStyle,
   };
@@ -82,13 +103,21 @@ export const Card: React.FC<CardProps> = ({
     return (
       <Pressable
         onPress={onPress}
+        disabled={disabled}
         hitSlop={theme.interactive.hitSlopSm}
         style={({ pressed }) => [
           cardStyle,
-          pressed && { opacity: theme.interactive.activeOpacity, transform: [{ scale: theme.interactive.pressedScale }] },
+          pressed &&
+            !disabled && {
+              backgroundColor: theme.colors.surfaceElevated,
+              opacity: 0.92,
+              transform: [{ scale: theme.interactive.pressedScale }],
+            },
+          disabled && { opacity: 0.5 },
           style,
         ]}
         accessibilityRole="button"
+        accessibilityState={{ selected, disabled }}
         accessibilityLabel={accessibilityLabel}
       >
         {children}

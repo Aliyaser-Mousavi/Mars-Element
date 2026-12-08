@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@/theme';
 import { toPersianDigits } from '@/utils';
@@ -8,7 +8,7 @@ interface BohrModelProps {
   symbol: string;
   protons: number;
   neutrons: number;
-  shells: number[]; // e.g. [2, 8, 14, 2]
+  shells: number[];
   accentColor?: string;
   size?: number;
 }
@@ -18,23 +18,22 @@ const SHELL_LETTERS = ['K', 'L', 'M', 'N', 'O', 'P', 'Q'];
 export const BohrModel: React.FC<BohrModelProps> = ({
   symbol,
   protons,
+  neutrons,
   shells,
   accentColor,
   size,
 }) => {
   const theme = useTheme();
   const { width: screenWidth } = useWindowDimensions();
+  const [focusedShell, setFocusedShell] = useState<number | null>(null);
 
-  const color = accentColor || theme.colors.scientificGreen;
-
-  // Responsive diagram dimension: adapts safely to mobile viewports without clipping
-  const diagramSize = size || Math.min(Math.max(screenWidth - 60, 240), 290);
+  const color = accentColor || theme.colors.accent;
+  const diagramSize = size || Math.min(Math.max(screenWidth - 72, 236), 288);
   const center = diagramSize / 2;
   const numShells = Math.max(shells.length, 1);
 
-  // Dynamic radius distribution: 16px safety padding prevents electron glow clipping
-  const nucleusRadius = Math.max(20, Math.min(27, diagramSize * 0.085));
-  const availableRadius = center - nucleusRadius - 16;
+  const nucleusRadius = Math.max(23, Math.min(30, diagramSize * 0.1));
+  const availableRadius = center - nucleusRadius - 14;
   const shellStep = availableRadius / numShells;
 
   const totalElectrons = shells.reduce((acc, curr) => acc + curr, 0);
@@ -43,10 +42,16 @@ export const BohrModel: React.FC<BohrModelProps> = ({
     <View style={styles.container}>
       {/* SVG Canvas */}
       <View style={[styles.svgWrapper, { width: diagramSize, height: diagramSize }]}>
-        <Svg width={diagramSize} height={diagramSize} viewBox={`0 0 ${diagramSize} ${diagramSize}`}>
-          {/* Concentric Shells (Orbits) */}
+        <Svg
+          width={diagramSize}
+          height={diagramSize}
+          viewBox={`0 0 ${diagramSize} ${diagramSize}`}
+        >
+          {/* Concentric Energy Shells */}
           {shells.map((_, index) => {
             const radius = nucleusRadius + (index + 1) * shellStep;
+            const isHighlighted = focusedShell === index;
+            const isDimmed = focusedShell !== null && focusedShell !== index;
             return (
               <G key={`orbit-${index}`}>
                 <Circle
@@ -54,36 +59,42 @@ export const BohrModel: React.FC<BohrModelProps> = ({
                   cy={center}
                   r={radius}
                   fill="none"
-                  stroke={theme.isDark ? '#274239' : '#D1DFD8'}
-                  strokeWidth="1.2"
-                  strokeDasharray="3 3.5"
+                  stroke={isHighlighted ? color : theme.colors.borderStrong}
+                  strokeWidth={isHighlighted ? 1.8 : 1}
+                  strokeOpacity={isDimmed ? 0.35 : isHighlighted ? 0.95 : 0.7}
+                  strokeDasharray={isHighlighted ? undefined : '3 3.5'}
                 />
               </G>
             );
           })}
 
-          {/* Electrons positioned along each orbit */}
+          {/* Electrons on each shell */}
           {shells.map((count, shellIdx) => {
             const radius = nucleusRadius + (shellIdx + 1) * shellStep;
-            const electrons = [];
-            // Offset initial angle per shell for natural planetary aesthetic
+            const isHighlighted = focusedShell === shellIdx;
+            const isDimmed = focusedShell !== null && focusedShell !== shellIdx;
             const angleOffset = (shellIdx * Math.PI) / 6;
+            const electrons = [];
 
             for (let i = 0; i < count; i++) {
               const angle = angleOffset + (2 * Math.PI * i) / count;
               const cx = center + radius * Math.cos(angle);
               const cy = center + radius * Math.sin(angle);
               electrons.push(
-                <G key={`electron-${shellIdx}-${i}`}>
-                  {/* Outer glow/halo */}
-                  <Circle cx={cx} cy={cy} r="4.2" fill={color} opacity="0.25" />
-                  {/* Core electron dot */}
+                <G key={`electron-${shellIdx}-${i}`} opacity={isDimmed ? 0.28 : 1}>
                   <Circle
                     cx={cx}
                     cy={cy}
-                    r="2.8"
+                    r={isHighlighted ? 5.2 : 4}
                     fill={color}
-                    stroke={theme.colors.card}
+                    opacity={isHighlighted ? 0.34 : 0.22}
+                  />
+                  <Circle
+                    cx={cx}
+                    cy={cy}
+                    r={isHighlighted ? 3.2 : 2.6}
+                    fill={isHighlighted ? theme.colors.primaryText : color}
+                    stroke={theme.colors.surface}
                     strokeWidth="0.8"
                   />
                 </G>
@@ -92,83 +103,109 @@ export const BohrModel: React.FC<BohrModelProps> = ({
             return <G key={`shell-electrons-${shellIdx}`}>{electrons}</G>;
           })}
 
+          {/* Outer Nucleus Halo */}
+          <Circle
+            cx={center}
+            cy={center}
+            r={nucleusRadius + 4}
+            fill={color}
+            opacity={0.14}
+          />
+
           {/* Atomic Nucleus */}
           <Circle
             cx={center}
             cy={center}
             r={nucleusRadius}
-            fill={color}
-            stroke={theme.colors.card}
-            strokeWidth="2.5"
+            fill={theme.colors.surfaceElevated}
+            stroke={color}
+            strokeWidth="2"
           />
 
-          {/* Nucleus Chemical Symbol */}
           <SvgText
             x={center}
             y={center - 3}
             textAnchor="middle"
             alignmentBaseline="middle"
-            fill="#FFFFFF"
-            fontSize="13.5"
-            fontWeight="bold"
-            fontFamily="System"
+            fill={theme.colors.primaryText}
+            fontSize="14"
+            fontWeight="700"
+            fontFamily={theme.fontFamily.latinScientific}
           >
             {symbol}
           </SvgText>
 
-          {/* Nucleus Protons Counter */}
           <SvgText
             x={center}
-            y={center + 10}
+            y={center + 11}
             textAnchor="middle"
             alignmentBaseline="middle"
-            fill="rgba(255,255,255,0.9)"
-            fontSize="9"
+            fill={color}
+            fontSize="8.5"
             fontWeight="600"
-            fontFamily="System"
+            fontFamily={theme.fontFamily.latinScientific}
           >
-            {toPersianDigits(protons)}p⁺
+            {`${protons}p⁺ ${neutrons}n⁰`}
           </SvgText>
         </Svg>
       </View>
 
-      {/* Shell Breakdown Badges (K, L, M, N...) */}
+      {/* Interactive Shell Badges (tap to highlight an energy shell) */}
       <View style={styles.shellLegend}>
-        {shells.map((count, idx) => (
-          <View
-            key={`badge-${idx}`}
-            style={[
-              styles.shellBadge,
-              {
-                backgroundColor: theme.isDark ? theme.colors.surfaceElevated : theme.colors.card,
-                borderColor: theme.colors.cardBorder,
-              },
-            ]}
-          >
-            <Text style={[styles.shellLetter, { color }]}>
-              {SHELL_LETTERS[idx] || `n${idx + 1}`}
-            </Text>
-            <Text
-              style={[
-                styles.shellCount,
+        {shells.map((count, idx) => {
+          const isSelected = focusedShell === idx;
+          return (
+            <Pressable
+              key={`badge-${idx}`}
+              onPress={() => setFocusedShell(isSelected ? null : idx)}
+              style={({ pressed }) => [
+                styles.shellBadge,
                 {
-                  color: theme.colors.primaryText,
-                  fontFamily: theme.fontFamily.persianMedium,
+                  backgroundColor: isSelected
+                    ? `${color}24`
+                    : theme.colors.surfaceSubtle,
+                  borderColor: isSelected ? color : theme.colors.border,
                 },
+                pressed && { opacity: 0.8 },
               ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={`لایه ${SHELL_LETTERS[idx] || idx + 1}، ${count} الکترون`}
             >
-              {toPersianDigits(count)}e⁻
-            </Text>
-          </View>
-        ))}
+              <Text
+                style={[
+                  styles.shellLetter,
+                  {
+                    color: isSelected ? color : theme.colors.secondaryText,
+                    fontFamily: theme.fontFamily.latinScientific,
+                  },
+                ]}
+              >
+                {SHELL_LETTERS[idx] || `n${idx + 1}`}
+              </Text>
+              <Text
+                style={[
+                  styles.shellCount,
+                  {
+                    color: theme.colors.primaryText,
+                    fontFamily: theme.fontFamily.latinScientific,
+                  },
+                ]}
+              >
+                {count}e⁻
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      {/* Total Electrons Summary */}
+      {/* Nucleon & Electron Summary */}
       <View
         style={[
           styles.summaryPill,
           {
-            backgroundColor: theme.isDark ? `${color}20` : theme.colors.lightGreen,
+            backgroundColor: theme.colors.surfaceSubtle,
+            borderColor: theme.colors.borderSubtle,
           },
         ]}
       >
@@ -176,12 +213,13 @@ export const BohrModel: React.FC<BohrModelProps> = ({
           style={[
             styles.summaryText,
             {
-              color: theme.isDark ? theme.colors.primaryText : theme.colors.forestGreen,
+              color: theme.colors.secondaryText,
               fontFamily: theme.fontFamily.persianMedium,
             },
           ]}
         >
-          مجموع {toPersianDigits(totalElectrons)} الکترون در {toPersianDigits(shells.length)} لایه اصلی
+          {toPersianDigits(protons)} پروتون • {toPersianDigits(neutrons)} نوترون •{' '}
+          {toPersianDigits(totalElectrons)} الکترون در {toPersianDigits(shells.length)} لایه
         </Text>
       </View>
     </View>
@@ -192,7 +230,7 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 8,
+    marginVertical: 4,
   },
   svgWrapper: {
     alignItems: 'center',
@@ -204,13 +242,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     marginTop: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
+    direction: 'ltr',
   },
   shellBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 7,
-    paddingVertical: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
     gap: 4,
@@ -221,14 +260,16 @@ const styles = StyleSheet.create({
   },
   shellCount: {
     fontSize: 10.5,
+    fontWeight: '600',
   },
   summaryPill: {
-    marginTop: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   summaryText: {
-    fontSize: 10.5,
+    fontSize: 11,
   },
 });

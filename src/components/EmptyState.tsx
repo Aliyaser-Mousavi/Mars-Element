@@ -29,15 +29,16 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         style={[
           styles.iconCircle,
           {
-            backgroundColor: theme.colors.lightGreen,
+            backgroundColor: theme.colors.surfaceElevated,
+            borderColor: theme.colors.accentBorder,
             borderRadius: theme.borderRadius.full,
           },
         ]}
       >
         <Ionicons
           name={iconName}
-          size={40}
-          color={theme.colors.scientificGreen}
+          size={theme.iconSize.xl}
+          color={theme.colors.accent}
         />
       </View>
 
@@ -45,7 +46,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         style={[
           theme.typography.sectionHeading,
           styles.title,
-          { color: theme.colors.primaryText, marginTop: theme.spacing.md },
+          { color: theme.colors.primaryText, marginTop: theme.spacing.lg },
         ]}
       >
         {title}
@@ -67,7 +68,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <Button
           title={actionTitle}
           onPress={onAction}
-          variant="outline"
+          variant="tonal"
           size="sm"
           style={{ marginTop: theme.spacing.lg }}
         />
@@ -82,8 +83,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconCircle: {
-    width: 80,
-    height: 80,
+    width: 72,
+    height: 72,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -92,7 +94,6 @@ const styles = StyleSheet.create({
   },
   message: {
     textAlign: 'center',
-    maxWidth: 280,
+    maxWidth: 290,
   },
 });
-

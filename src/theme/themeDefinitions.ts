@@ -1,5 +1,6 @@
 import {
   BORDER_RADIUS,
+  DARK_PALETTE,
   DARK_THEME,
   ELEMENT_CATEGORIES,
   ELEMENT_FAMILY_COLORS,
@@ -7,8 +8,6 @@ import {
   ICON_SIZE,
   INTERACTIVE,
   LAYOUT,
-  LIGHT_THEME,
-  PRIMARY_PALETTE,
   SHADOWS,
   SPACING,
   TYPOGRAPHY_SCALE,
@@ -16,7 +15,7 @@ import {
 import { ThemeColors } from '@/types';
 
 export interface AppTheme {
-  isDark: boolean;
+  isDark: true;
   colors: ThemeColors;
   typography: typeof TYPOGRAPHY_SCALE;
   spacing: typeof SPACING;
@@ -27,19 +26,6 @@ export interface AppTheme {
   shadows: typeof SHADOWS;
   interactive: typeof INTERACTIVE;
 }
-
-export const lightAppTheme: AppTheme = {
-  isDark: false,
-  colors: LIGHT_THEME,
-  typography: TYPOGRAPHY_SCALE,
-  spacing: SPACING,
-  borderRadius: BORDER_RADIUS,
-  layout: LAYOUT,
-  fontFamily: FONT_FAMILY,
-  iconSize: ICON_SIZE,
-  shadows: SHADOWS,
-  interactive: INTERACTIVE,
-};
 
 export const darkAppTheme: AppTheme = {
   isDark: true,
@@ -56,6 +42,7 @@ export const darkAppTheme: AppTheme = {
 
 export {
   BORDER_RADIUS,
+  DARK_PALETTE,
   DARK_THEME,
   ELEMENT_CATEGORIES,
   ELEMENT_FAMILY_COLORS,
@@ -63,8 +50,6 @@ export {
   ICON_SIZE,
   INTERACTIVE,
   LAYOUT,
-  LIGHT_THEME,
-  PRIMARY_PALETTE,
   SHADOWS,
   SPACING,
   TYPOGRAPHY_SCALE,

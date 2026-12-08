@@ -10,6 +10,8 @@ export interface PaletteColors {
   coral: string;
   primaryText: string;
   secondaryText: string;
+  mutedText: string;
+  inverseText: string;
   border: string;
 }
 
@@ -29,9 +31,13 @@ export interface ElementFamilyColors {
 
 export interface SemanticColors {
   success: string;
+  successSoft: string;
   warning: string;
+  warningSoft: string;
   error: string;
+  errorSoft: string;
   info: string;
+  infoSoft: string;
 }
 
 export interface ComponentColors {
@@ -40,6 +46,7 @@ export interface ComponentColors {
   separator: string;
   inputBackground: string;
   inputBorder: string;
+  focusBorder: string;
   chipBackground: string;
   chipBorder: string;
   shadow: string;
@@ -47,7 +54,16 @@ export interface ComponentColors {
 
 export interface ThemeColors extends PaletteColors, ComponentColors {
   surfaceElevated: string;
+  surfaceSubtle: string;
   surfaceMuted: string;
+  surfaceOverlay: string;
+  borderSubtle: string;
+  borderStrong: string;
+  accent: string;
+  accentStrong: string;
+  accentSoft: string;
+  accentBorder: string;
+  accentGlow: string;
   elementFamilies: ElementFamilyColors;
   semantic: SemanticColors;
 }
@@ -59,6 +75,7 @@ export interface TypographyStyle {
   fontWeight?: '400' | '500' | '600' | '700' | 'bold' | 'normal';
   letterSpacing?: number;
   writingDirection?: 'rtl' | 'ltr';
+  fontVariant?: ('tabular-nums' | 'oldstyle-nums' | 'lining-nums' | 'proportional-nums' | 'small-caps')[];
 }
 
 export interface TypographyScale {
@@ -125,4 +142,5 @@ export interface ShadowScale {
   sm: ShadowStyle;
   md: ShadowStyle;
   lg: ShadowStyle;
+  glow: ShadowStyle;
 }

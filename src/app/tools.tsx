@@ -1,619 +1,393 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
-import {
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { ScreenContainer } from '../components';
-import { MolarMassCalculatorView } from '../features/tools/MolarMassCalculatorView';
-import { PeriodicTrendsView } from '../features/tools/PeriodicTrendsView';
-import { ThemePreference } from '../services/themeService';
-import { useTheme } from '../theme';
-import { useAppTheme } from '../theme/ThemeContext';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { AppTopBar, Card, ScreenContainer } from '@/components';
+import { CHEMISTRY_GLOSSARY } from '@/data/glossary';
+import { SCIENTIFIC_REFERENCES } from '@/data/references';
+import { SCIENTIFIC_UNITS } from '@/data/units';
+import { MolarMassCalculatorView } from '@/features/tools/MolarMassCalculatorView';
+import { PeriodicTrendsView } from '@/features/tools/PeriodicTrendsView';
+import { useTheme } from '@/theme';
+import { ltrStyle, toPersianDigits } from '@/utils/rtl';
 
-type ToolTab = 'calculator' | 'trends' | 'glossary' | 'settings';
+type ToolTab = 'calculator' | 'trends' | 'glossary' | 'references';
 
 interface TabItemDef {
   id: ToolTab;
   titleFa: string;
-  icon: string;
+  icon: keyof typeof Ionicons.glyphMap;
 }
 
 const TOOL_TABS: TabItemDef[] = [
   { id: 'calculator', titleFa: 'جرم مولی', icon: 'calculator-outline' },
   { id: 'trends', titleFa: 'روندهای تناوبی', icon: 'trending-up-outline' },
-  { id: 'glossary', titleFa: 'دانش‌نامه شیمی', icon: 'book-outline' },
-  { id: 'settings', titleFa: 'تنظیمات پوسته', icon: 'color-palette-outline' },
-];
-
-const GLOSSARY_ITEMS = [
-  {
-    titleFa: 'عدد اتمی',
-    titleEn: 'Atomic Number (Z)',
-    bodyFa:
-      'تعداد پروتون‌های موجود در هسته هر اتم. عدد اتمی هویت شیمیایی هر عنصر را معین می‌کند؛ برای نمونه تمام اتم‌های دارای ۶ پروتون در جهان، کربن نام دارند.',
-    icon: 'nuclear-outline',
-  },
-  {
-    titleFa: 'جرم اتمی استاندارد',
-    titleEn: 'Standard Atomic Mass',
-    bodyFa:
-      'میانگین وزنی جرم اتم‌های یک عنصر بر پایه فراوانی طبیعی ایزوتوپ‌های پایدار آن در پوسته زمین و بر حسب یکای جرم اتمی (دالتون یا u).',
-    icon: 'scale-outline',
-  },
-  {
-    titleFa: 'آرایش الکترونی',
-    titleEn: 'Electron Configuration',
-    bodyFa:
-      'نحوه توزیع الکترون‌ها در لایه‌ها و زیرلایه‌های اتم (s, p, d, f) بر اساس اصل آفبا (کمترین انرژی)، قاعده هوند و اصل طرد پاولی.',
-    icon: 'layers-outline',
-  },
-  {
-    titleFa: 'الکترونگاتیوی',
-    titleEn: 'Electronegativity',
-    bodyFa:
-      'میزان تمایل نسبی یک اتم برای ربایش و کشیدن جفت‌الکترون‌های اشتراکی در یک پیوند کووالانسی به سمت خود در مقیاس لینوس پاولینگ.',
-    icon: 'magnet-outline',
-  },
-  {
-    titleFa: 'انرژی نخستین یونش',
-    titleEn: 'First Ionization Energy',
-    bodyFa:
-      'حداقل مقدار انرژی لازم برای جدا کردن یک مول الکترون با کمترین پیوند از یک مول اتم گازی در حالت پایه و تبدیل آن به یون یک‌بار مثبت.',
-    icon: 'flash-outline',
-  },
-  {
-    titleFa: 'خانواده‌ها و گروه‌های شیمیایی',
-    titleEn: 'Chemical Families & Groups',
-    bodyFa:
-      'عناصر هم‌گروه (ستون‌های عمودی جدول تناوبی) دارای تعداد الکترون‌های لایه ظرفیت یکسان بوده و به همین دلیل الگوهای واکنشی و خواص شیمیایی مشابهی بروز می‌دهند.',
-    icon: 'shapes-outline',
-  },
+  { id: 'glossary', titleFa: 'واژه‌نامه شیمی', icon: 'book-outline' },
+  { id: 'references', titleFa: 'یکاها و منابع', icon: 'library-outline' },
 ];
 
 export default function ToolsScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { preference, setPreference } = useAppTheme();
   const [activeTab, setActiveTab] = useState<ToolTab>('calculator');
 
+  const glossaryEntries = Object.entries(CHEMISTRY_GLOSSARY);
+  const unitEntries = Object.entries(SCIENTIFIC_UNITS);
+
   return (
-    <ScreenContainer scrollable>
-      {/* Top Header Bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          style={[
-            styles.backBtn,
-            {
-              backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.08)' : theme.colors.lightGreen,
-              borderColor: theme.colors.border,
-            },
-          ]}
-          onPress={() => router.replace('/')}
-          activeOpacity={0.7}
-        >
-          <Ionicons
-            name="arrow-forward-outline"
-            size={16}
-            color={theme.colors.forestGreen}
-          />
-          <Text style={[styles.backText, { color: theme.colors.forestGreen }]}>
-            جدول تناوبی
-          </Text>
-        </TouchableOpacity>
+    <ScreenContainer scrollable withKeyboardAvoidance contentContainerStyle={styles.container}>
+      <AppTopBar
+        title="ابزارها و مرجع شیمی"
+        subtitle="محاسبات، روندهای تناوبی و تعاریف علمی"
+        onBack={() => router.replace('/')}
+        backLabel="جدول"
+      />
 
-        <View style={styles.titleWrap}>
-          <Text style={[styles.screenTitle, { color: theme.colors.primaryText }]}>
-            جعبه‌ابزار و دانش‌نامه شیمی
-          </Text>
-          <Text style={[styles.screenSubtitle, { color: theme.colors.secondaryText }]}>
-            محاسبات، نمودارهای تحلیلی و تعاریف علمی
-          </Text>
-        </View>
-
-        <View style={{ width: 40 }} />
-      </View>
-
-      {/* Responsive Horizontal Scrollable Tabs */}
-      <View style={styles.tabsContainer}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.tabsScroll}
-        >
-          {TOOL_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <TouchableOpacity
-                key={tab.id}
-                style={[
-                  styles.tabChip,
-                  active
-                    ? [styles.tabChipActive, { backgroundColor: theme.colors.scientificGreen }]
-                    : {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.06)'
-                          : '#F1F5F9',
-                        borderColor: theme.colors.border,
-                      },
-                ]}
-                activeOpacity={0.75}
-                onPress={() => setActiveTab(tab.id)}
-              >
-                <Ionicons
-                  name={tab.icon as any}
-                  size={16}
-                  color={active ? '#FFFFFF' : theme.colors.forestGreen}
-                />
-                <Text
-                  style={[
-                    styles.tabChipText,
-                    { color: active ? '#FFFFFF' : theme.colors.primaryText },
-                  ]}
-                >
-                  {tab.titleFa}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Tab 1: Molar Mass Calculator */}
-      {activeTab === 'calculator' && <MolarMassCalculatorView />}
-
-      {/* Tab 2: Periodic Trends Explorer */}
-      {activeTab === 'trends' && <PeriodicTrendsView />}
-
-      {/* Tab 3: Chemistry Educational Glossary */}
-      {activeTab === 'glossary' && (
-        <View style={styles.glossaryList}>
-          <View style={styles.glossaryIntro}>
-            <Ionicons name="book" size={18} color={theme.colors.scientificGreen} />
-            <Text style={[styles.glossaryIntroTitle, { color: theme.colors.primaryText }]}>
-              مفاهیم و اصطلاحات کلیدی شیمی جدول تناوبی
-            </Text>
-          </View>
-
-          {GLOSSARY_ITEMS.map((item, idx) => (
-            <View
-              key={idx}
-              style={[
-                styles.glossaryCard,
+      {/* Tab Selector Strip */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabsScroll}
+        style={styles.tabsContainer}
+      >
+        {TOOL_TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <Pressable
+              key={tab.id}
+              onPress={() => setActiveTab(tab.id)}
+              style={({ pressed }) => [
+                styles.tabChip,
                 {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.border,
+                  backgroundColor: active
+                    ? theme.colors.accent
+                    : theme.colors.surface,
+                  borderColor: active
+                    ? theme.colors.accent
+                    : theme.colors.border,
                 },
+                pressed && !active && { opacity: 0.8 },
               ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
             >
-              <View style={styles.glossaryCardHeader}>
-                <View
-                  style={[
-                    styles.glossaryIconBox,
-                    {
-                      backgroundColor: theme.isDark
-                        ? 'rgba(38, 125, 104, 0.2)'
-                        : theme.colors.lightGreen,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={18}
-                    color={theme.colors.scientificGreen}
-                  />
-                </View>
-                <View style={styles.glossaryTitleCol}>
-                  <Text style={[styles.glossaryTitleFa, { color: theme.colors.primaryText }]}>
-                    {item.titleFa}
-                  </Text>
-                  <Text style={[styles.glossaryTitleEn, { color: theme.colors.secondaryText }]}>
-                    {item.titleEn}
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={[styles.glossaryBody, { color: theme.colors.primaryText }]}>
-                {item.bodyFa}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
-
-      {/* Tab 4: Theme Settings & About */}
-      {activeTab === 'settings' && (
-        <View style={styles.settingsContainer}>
-          {/* Theme Preference Card */}
-          <View
-            style={[
-              styles.settingsCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <View style={styles.settingsHeaderRow}>
-              <Ionicons name="color-palette" size={18} color={theme.colors.forestGreen} />
-              <Text style={[styles.settingsTitle, { color: theme.colors.primaryText }]}>
-                پوسته ظاهری برنامه (Theme)
-              </Text>
-            </View>
-            <Text style={[styles.settingsSubtitle, { color: theme.colors.secondaryText }]}>
-              حالت تیره برای مطالعه آسان‌تر در نور کم و صرفه‌جویی باتری در نمایشگرهای AMOLED:
-            </Text>
-
-            <View style={styles.themeOptions}>
-              {[
-                {
-                  id: 'light',
-                  labelFa: 'روشن (روز)',
-                  descFa: 'طراحی علمی با زمینه روشن و کنتراست شفاف',
-                  icon: 'sunny-outline',
-                },
-                {
-                  id: 'dark',
-                  labelFa: 'تیره (شب)',
-                  descFa: 'کاهش خستگی چشم و مصرف انرژی در تاریکی',
-                  icon: 'moon-outline',
-                },
-                {
-                  id: 'system',
-                  labelFa: 'خودکار (پیروی از سامانه)',
-                  descFa: 'همگام‌سازی پیوسته با وضعیت روشنایی سیستم عامل',
-                  icon: 'phone-portrait-outline',
-                },
-              ].map((opt) => {
-                const active = preference === opt.id;
-                return (
-                  <TouchableOpacity
-                    key={opt.id}
-                    style={[
-                      styles.themeOptionRow,
-                      active
-                        ? [
-                            styles.themeOptionRowActive,
-                            {
-                              borderColor: theme.colors.scientificGreen,
-                              backgroundColor: theme.isDark
-                                ? 'rgba(38, 125, 104, 0.18)'
-                                : '#F0F9F5',
-                            },
-                          ]
-                        : {
-                            backgroundColor: theme.isDark
-                              ? 'rgba(255, 255, 255, 0.04)'
-                              : '#F8FAFC',
-                            borderColor: theme.colors.border,
-                          },
-                    ]}
-                    activeOpacity={0.75}
-                    onPress={() => setPreference(opt.id as ThemePreference)}
-                  >
-                    <View
-                      style={[
-                        styles.themeIconBox,
-                        {
-                          backgroundColor: active
-                            ? theme.colors.scientificGreen
-                            : theme.isDark
-                            ? 'rgba(255, 255, 255, 0.08)'
-                            : '#E2E8F0',
-                        },
-                      ]}
-                    >
-                      <Ionicons
-                        name={opt.icon as any}
-                        size={20}
-                        color={active ? '#FFFFFF' : theme.colors.secondaryText}
-                      />
-                    </View>
-
-                    <View style={styles.themeInfoCol}>
-                      <Text style={[styles.themeOptionText, { color: theme.colors.primaryText }]}>
-                        {opt.labelFa}
-                      </Text>
-                      <Text style={[styles.themeOptionDesc, { color: theme.colors.secondaryText }]}>
-                        {opt.descFa}
-                      </Text>
-                    </View>
-
-                    <View style={styles.checkWrap}>
-                      <Ionicons
-                        name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                        size={20}
-                        color={active ? theme.colors.scientificGreen : theme.colors.secondaryText}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Brand & Creator Card */}
-          <View
-            style={[
-              styles.aboutCard,
-              {
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              },
-            ]}
-          >
-            <Image
-              source={require('../../assets/logo.png')}
-              style={styles.brandLogo}
-              resizeMode="contain"
-            />
-            <Text style={[styles.aboutSubtitle, { color: theme.colors.secondaryText }]}>
-              سامانه مرجع و دانش‌نامه ۱۱۸ عنصر جدول تناوبی شیمی
-            </Text>
-            <View style={styles.badgeRow}>
-              <View
+              <Ionicons
+                name={tab.icon}
+                size={15}
+                color={active ? theme.colors.inverseText : theme.colors.accent}
+              />
+              <Text
                 style={[
-                  styles.versionBadge,
+                  styles.tabChipText,
                   {
-                    backgroundColor: theme.isDark
-                      ? 'rgba(38, 125, 104, 0.2)'
-                      : theme.colors.lightGreen,
-                    borderColor: theme.colors.border,
+                    color: active
+                      ? theme.colors.inverseText
+                      : theme.colors.primaryText,
+                    fontFamily: active
+                      ? theme.fontFamily.persianBold
+                      : theme.fontFamily.persianMedium,
                   },
                 ]}
               >
-                <Text style={[styles.versionText, { color: theme.colors.forestGreen }]}>
-                  نسخه ۱.۰.۰ • کاملاً آفلاین
+                {tab.titleFa}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {/* Tab 1: Molar Mass Calculator */}
+      {activeTab === 'calculator' ? <MolarMassCalculatorView /> : null}
+
+      {/* Tab 2: Periodic Trends Explorer */}
+      {activeTab === 'trends' ? <PeriodicTrendsView /> : null}
+
+      {/* Tab 3: Chemistry Terminology Glossary */}
+      {activeTab === 'glossary' ? (
+        <View style={styles.sectionList}>
+          <View style={styles.sectionIntro}>
+            <Ionicons
+              name="book-outline"
+              size={18}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.sectionHeading,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              واژه‌نامه مفاهیم کلیدی ({toPersianDigits(glossaryEntries.length)} اصطلاح)
+            </Text>
+          </View>
+
+          {glossaryEntries.map(([key, item]) => (
+            <Card key={key} variant="outlined" padding="md" style={styles.glossaryCard}>
+              <View style={styles.glossaryHeader}>
+                <Text
+                  style={[
+                    theme.typography.titleMedium,
+                    { color: theme.colors.primaryText, textAlign: 'right' },
+                  ]}
+                >
+                  {item.termFa}
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.scientificValue,
+                    ltrStyle,
+                    { color: theme.colors.accent, fontSize: 11.5 },
+                  ]}
+                >
+                  {item.termEn}
                 </Text>
               </View>
-            </View>
-
-            <TouchableOpacity
-              style={[styles.creatorLinkBtn, { backgroundColor: theme.colors.forestGreen }]}
-              activeOpacity={0.8}
-              onPress={() => router.push('/creator' as any)}
-            >
-              <Ionicons name="person-circle-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.creatorLinkText}>
-                درباره سازنده برنامه (Aliyaser Mousavi)
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  {
+                    color: theme.colors.secondaryText,
+                    textAlign: 'right',
+                    lineHeight: 21,
+                  },
+                ]}
+              >
+                {item.definitionFa}
               </Text>
-              <Ionicons name="chevron-back" size={16} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
+            </Card>
+          ))}
         </View>
-      )}
+      ) : null}
 
-      <View style={{ height: 40 }} />
+      {/* Tab 4: Standard Scientific Units & Authorities */}
+      {activeTab === 'references' ? (
+        <View style={styles.sectionList}>
+          <View style={styles.sectionIntro}>
+            <Ionicons
+              name="speedometer-outline"
+              size={18}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.sectionHeading,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              یکاهای اندازه‌گیری استاندارد
+            </Text>
+          </View>
+
+          <Card variant="outlined" padding="none">
+            {unitEntries.map(([key, unit], idx) => (
+              <View
+                key={key}
+                style={[
+                  styles.unitRow,
+                  idx < unitEntries.length - 1 && {
+                    borderBottomColor: theme.colors.separator,
+                    borderBottomWidth: 1,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.unitSymbolBox,
+                    {
+                      backgroundColor: theme.colors.surfaceSubtle,
+                      borderColor: theme.colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      theme.typography.scientificValue,
+                      ltrStyle,
+                      { color: theme.colors.accent, fontSize: 12 },
+                    ]}
+                  >
+                    {unit.symbol}
+                  </Text>
+                </View>
+
+                <View style={styles.unitCopy}>
+                  <Text
+                    style={[
+                      theme.typography.subtitle,
+                      { color: theme.colors.primaryText, textAlign: 'right' },
+                    ]}
+                  >
+                    {unit.nameFa}
+                  </Text>
+                  <Text
+                    style={[
+                      theme.typography.caption,
+                      { color: theme.colors.secondaryText, textAlign: 'right' },
+                    ]}
+                  >
+                    {unit.descriptionFa}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </Card>
+
+          <View style={[styles.sectionIntro, { marginTop: 8 }]}>
+            <Ionicons
+              name="library-outline"
+              size={18}
+              color={theme.colors.oceanBlue}
+            />
+            <Text
+              style={[
+                theme.typography.sectionHeading,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              منابع و مراجع علمی داده‌ها
+            </Text>
+          </View>
+
+          {SCIENTIFIC_REFERENCES.map((ref) => (
+            <Card
+              key={ref.id}
+              variant="outlined"
+              accentColor={theme.colors.oceanBlue}
+              accentPosition="start"
+              padding="md"
+              style={styles.refCard}
+            >
+              <View style={styles.refHeader}>
+                <Text
+                  style={[
+                    theme.typography.titleMedium,
+                    ltrStyle,
+                    { color: theme.colors.primaryText },
+                  ]}
+                >
+                  {ref.authority}
+                </Text>
+                <View
+                  style={[
+                    styles.yearBadge,
+                    {
+                      backgroundColor: theme.colors.semantic.infoSoft,
+                      borderColor: `${theme.colors.oceanBlue}45`,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      theme.typography.atomicNumber,
+                      { color: theme.colors.oceanBlue },
+                    ]}
+                  >
+                    {ref.year}
+                  </Text>
+                </View>
+              </View>
+
+              <Text
+                style={[
+                  theme.typography.caption,
+                  ltrStyle,
+                  { color: theme.colors.mutedText },
+                ]}
+              >
+                {ref.dataset}
+              </Text>
+              <Text
+                style={[
+                  theme.typography.bodySmall,
+                  { color: theme.colors.secondaryText, textAlign: 'right' },
+                ]}
+              >
+                {ref.descriptionFa}
+              </Text>
+            </Card>
+          ))}
+        </View>
+      ) : null}
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-    paddingBottom: 6,
-  },
-  backBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  backText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  titleWrap: {
-    alignItems: 'center',
-  },
-  screenTitle: {
-    fontSize: 15,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  screenSubtitle: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 1,
+  container: {
+    padding: 16,
+    paddingBottom: 36,
   },
   tabsContainer: {
-    marginBottom: 12,
+    flexGrow: 0,
+    marginBottom: 14,
   },
   tabsScroll: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 7,
     paddingVertical: 2,
   },
   tabChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 13,
+    height: 38,
     borderRadius: 10,
     borderWidth: 1,
     gap: 6,
-  },
-  tabChipActive: {
-    borderColor: 'transparent',
   },
   tabChipText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
+    fontSize: 12,
   },
-  glossaryList: {
+  sectionList: {
     gap: 10,
   },
-  glossaryIntro: {
+  sectionIntro: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
     marginBottom: 2,
   },
-  glossaryIntroTitle: {
-    fontSize: 13,
-    fontFamily: 'Vazirmatn-Bold',
-  },
   glossaryCard: {
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  glossaryCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  glossaryIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glossaryTitleCol: {
-    flex: 1,
-  },
-  glossaryTitleFa: {
-    fontSize: 13.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  glossaryTitleEn: {
-    fontSize: 11,
-    fontFamily: 'System',
-    marginTop: 1,
-  },
-  glossaryBody: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 20,
-    textAlign: 'justify',
-  },
-  settingsContainer: {
-    gap: 14,
-  },
-  settingsCard: {
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  settingsHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 6,
   },
-  settingsTitle: {
-    fontSize: 14,
-    fontFamily: 'Vazirmatn-Bold',
+  glossaryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 8,
+    flexWrap: 'wrap',
   },
-  settingsSubtitle: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 18,
-    marginBottom: 6,
-  },
-  themeOptions: {
-    gap: 10,
-  },
-  themeOptionRow: {
+  unitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
     padding: 12,
-    borderWidth: 1.5,
     gap: 12,
   },
-  themeOptionRowActive: {},
-  themeIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  unitSymbolBox: {
+    minWidth: 64,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  themeInfoCol: {
+  unitCopy: {
     flex: 1,
+    gap: 2,
   },
-  themeOptionText: {
-    fontSize: 13,
-    fontFamily: 'Vazirmatn-Bold',
+  refCard: {
+    gap: 5,
   },
-  themeOptionDesc: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 2,
-  },
-  checkWrap: {
-    marginLeft: 4,
-  },
-  aboutCard: {
-    borderRadius: 14,
-    padding: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  brandLogo: {
-    width: 220,
-    height: 64,
-    marginBottom: 8,
-  },
-  aboutSubtitle: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-    textAlign: 'center',
-    marginBottom: 10,
-  },
-  badgeRow: {
+  refHeader: {
     flexDirection: 'row',
-  },
-  versionBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  versionText: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Medium',
-  },
-  creatorLinkBtn: {
-    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    marginTop: 14,
   },
-  creatorLinkText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-    color: '#FFFFFF',
+  yearBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
   },
 });

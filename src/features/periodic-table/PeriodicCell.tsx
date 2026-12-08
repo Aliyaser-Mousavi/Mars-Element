@@ -10,83 +10,76 @@ export interface PeriodicCellProps {
   onPress: (element: ElementBase) => void;
   isDimmed?: boolean;
   isSelected?: boolean;
-  size?: number; // default tile width, e.g. 58 or 60px
+  size?: number;
   style?: StyleProp<ViewStyle>;
 }
 
 export const PeriodicCell: React.FC<PeriodicCellProps> = React.memo(
-  ({ element, onPress, isDimmed = false, isSelected = false, size = 58, style }) => {
+  ({ element, onPress, isDimmed = false, isSelected = false, size = 64, style }) => {
     const theme = useTheme();
     const familyColor = CATEGORY_COLOR_MAP[element.category] || theme.colors.border;
 
     const cellWidth = size;
-    const cellHeight = Math.round(size * 1.18); // Optimal chemistry tile proportion (e.g. 58 x 68)
+    const cellHeight = Math.round(size * 1.18);
 
-    // Cell background: subtle tint of category color to give distinct chemistry feel without oversaturation
-    const normalBg = theme.isDark
-      ? `${familyColor}18`
-      : `${familyColor}0D`;
+    const baseBg = isSelected
+      ? theme.colors.surfaceElevated
+      : `${familyColor}16`;
 
-    const normalBorder = theme.isDark
-      ? `${familyColor}55`
-      : `${familyColor}40`;
-
-    const containerStyle: ViewStyle = {
-      width: cellWidth,
-      height: cellHeight,
-      backgroundColor: isSelected
-        ? `${theme.colors.goldenAccent}24`
-        : normalBg,
-      borderRadius: 7,
-      borderColor: isSelected
-        ? theme.colors.goldenAccent
-        : isDimmed
-        ? theme.colors.border
-        : normalBorder,
-      borderWidth: isSelected ? 2.2 : 1,
-      opacity: isDimmed ? 0.22 : 1,
-      ...(isSelected ? theme.shadows.sm : {}),
-    };
+    const baseBorder = isSelected
+      ? theme.colors.accent
+      : isDimmed
+      ? theme.colors.borderSubtle
+      : `${familyColor}52`;
 
     return (
       <Pressable
         onPress={() => onPress(element)}
         style={({ pressed }) => [
           styles.container,
-          containerStyle,
+          {
+            width: cellWidth,
+            height: cellHeight,
+            backgroundColor: pressed ? theme.colors.surfaceElevated : baseBg,
+            borderRadius: theme.borderRadius.sm,
+            borderColor: pressed ? familyColor : baseBorder,
+            borderWidth: isSelected ? 1.75 : 1,
+            opacity: isDimmed ? 0.24 : 1,
+          },
+          isSelected && theme.shadows.glow,
           pressed && styles.pressed,
           style,
         ]}
         accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
         accessibilityLabel={`${element.nameFa}، نماد ${element.symbol}، عدد اتمی ${element.atomicNumber}`}
       >
-        {/* Top Accent Strip: Visual category indicator */}
-        <View
-          style={[
-            styles.categoryBar,
-            { backgroundColor: familyColor },
-          ]}
-        />
+        {/* Top category color hairline */}
+        <View style={[styles.categoryStrip, { backgroundColor: familyColor }]} />
 
-        {/* Top Row: Atomic Number & Category Indicator Dot */}
+        {/* Top row: Atomic Number + subtle indicator */}
         <View style={styles.topRow}>
           <Text
             style={[
               theme.typography.atomicNumber,
               styles.atomicNumberText,
               {
-                color: isSelected
-                  ? theme.colors.goldenAccent
-                  : theme.colors.secondaryText,
-                fontFamily: theme.fontFamily.latinScientific,
+                color: isSelected ? theme.colors.accent : theme.colors.secondaryText,
+                fontSize: Math.max(9.5, Math.round(size * 0.16)),
               },
             ]}
           >
             {element.atomicNumber}
           </Text>
+          <View
+            style={[
+              styles.categoryDot,
+              { backgroundColor: isSelected ? theme.colors.accent : familyColor },
+            ]}
+          />
         </View>
 
-        {/* Center: Large Chemical Symbol (Strictly Latin LTR) */}
+        {/* Center: Latin Chemical Symbol */}
         <View style={styles.symbolContainer}>
           <Text
             style={[
@@ -94,9 +87,8 @@ export const PeriodicCell: React.FC<PeriodicCellProps> = React.memo(
               styles.symbolText,
               {
                 color: theme.colors.primaryText,
-                fontSize: Math.round(size * 0.32),
+                fontSize: Math.round(size * 0.31),
                 lineHeight: Math.round(size * 0.35),
-                fontFamily: theme.fontFamily.latinScientific,
               },
             ]}
           >
@@ -104,17 +96,18 @@ export const PeriodicCell: React.FC<PeriodicCellProps> = React.memo(
           </Text>
         </View>
 
-        {/* Bottom: Persian Element Name & Atomic Mass */}
+        {/* Bottom: Persian Name & Atomic Mass */}
         <View style={styles.bottomContainer}>
           <Text
             numberOfLines={1}
+            ellipsizeMode="tail"
             style={[
               theme.typography.caption,
               styles.persianName,
               {
                 color: theme.colors.primaryText,
                 fontFamily: theme.fontFamily.persianMedium,
-                fontSize: Math.max(8.5, Math.round(size * 0.16)),
+                fontSize: Math.max(9, Math.round(size * 0.15)),
               },
             ]}
           >
@@ -126,9 +119,8 @@ export const PeriodicCell: React.FC<PeriodicCellProps> = React.memo(
               theme.typography.scientificValue,
               styles.massText,
               {
-                color: theme.colors.secondaryText,
-                fontSize: Math.max(7.5, Math.round(size * 0.13)),
-                fontFamily: theme.fontFamily.latinScientific,
+                color: theme.colors.mutedText,
+                fontSize: Math.max(8, Math.round(size * 0.13)),
               },
             ]}
           >
@@ -140,44 +132,48 @@ export const PeriodicCell: React.FC<PeriodicCellProps> = React.memo(
   }
 );
 
+PeriodicCell.displayName = 'PeriodicCell';
+
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 2.5,
-    paddingBottom: 2,
+    paddingHorizontal: 4,
+    paddingBottom: 4,
     paddingTop: 0,
     justifyContent: 'space-between',
     overflow: 'hidden',
   },
-  categoryBar: {
-    height: 2.5,
+  categoryStrip: {
+    height: 2,
     width: '100%',
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
+    opacity: 0.9,
   },
   topRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-start',
+    justifyContent: 'space-between',
     alignItems: 'center',
     direction: 'ltr',
-    paddingHorizontal: 2,
-    marginTop: 1,
+    paddingTop: 2,
   },
   atomicNumberText: {
-    fontSize: 9.5,
-    lineHeight: 11,
+    lineHeight: 12,
     fontWeight: '700',
+  },
+  categoryDot: {
+    width: 4.5,
+    height: 4.5,
+    borderRadius: 2.25,
+    opacity: 0.85,
   },
   symbolContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 0,
   },
   symbolText: {
     fontWeight: '700',
   },
   bottomContainer: {
     alignItems: 'center',
-    gap: 0.5,
+    gap: 1,
   },
   persianName: {
     textAlign: 'center',
@@ -189,6 +185,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     transform: [{ scale: 0.94 }],
-    opacity: 0.85,
   },
 });

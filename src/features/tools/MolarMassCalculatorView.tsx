@@ -1,17 +1,19 @@
-import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
-import { CATEGORY_COLOR_MAP } from '../../constants/colors';
-import { CalculationResult, calculateMolarMass } from '../../services/molarMassService';
-import { useTheme } from '../../theme';
-import { toPersianDigits } from '../../utils/rtl';
+import { Ionicons } from '@expo/vector-icons';
+import { Card } from '@/components';
+import { CATEGORY_COLOR_MAP } from '@/constants/colors';
+import { elementRepository } from '@/services/elementService';
+import { CalculationResult, calculateMolarMass } from '@/services/molarMassService';
+import { useTheme } from '@/theme';
+import { ltrStyle, toPersianDigits } from '@/utils/rtl';
 
 const QUICK_FORMULAS = [
   'H2O',
@@ -21,78 +23,127 @@ const QUICK_FORMULAS = [
   'C6H12O6',
   'Ca(OH)2',
   'Al2(SO4)3',
-  'KMnO4',
+  'K4[Fe(CN)6]',
   'CuSO4.5H2O',
 ];
 
 export const MolarMassCalculatorView: React.FC = () => {
   const theme = useTheme();
   const [formula, setFormula] = useState('H2O');
-  const [result, setResult] = useState<CalculationResult>(() => calculateMolarMass('H2O'));
+  const [isFocused, setIsFocused] = useState(false);
+  const [result, setResult] = useState<CalculationResult>(() =>
+    calculateMolarMass('H2O')
+  );
 
   const handleCalculate = (text: string) => {
     setFormula(text);
     setResult(calculateMolarMass(text));
   };
 
+  const hasError = Boolean(result.error) && formula.trim().length > 0;
+  const borderColor = hasError
+    ? theme.colors.semantic.error
+    : isFocused
+    ? theme.colors.focusBorder
+    : theme.colors.inputBorder;
+
   return (
     <View style={styles.container}>
-      {/* Title & Description */}
+      {/* Calculator Intro */}
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="calculator-outline" size={20} color={theme.colors.forestGreen} />
-          <Text style={[styles.title, { color: theme.colors.primaryText }]}>
-            محاسبه‌گر تخصصی جرم مولی
+          <Ionicons
+            name="calculator-outline"
+            size={18}
+            color={theme.colors.accent}
+          />
+          <Text
+            style={[
+              theme.typography.sectionHeading,
+              { color: theme.colors.primaryText },
+            ]}
+          >
+            محاسبه‌گر جرم مولی ترکیبات
           </Text>
         </View>
-        <Text style={[styles.subtitle, { color: theme.colors.secondaryText }]}>
-          فرمول شیمیایی مورد نظر را با نمادهای استاندارد وارد کنید (پشتیبانی از پرانتزها و آب‌پوش‌ها):
+        <Text
+          style={[
+            theme.typography.bodySmall,
+            { color: theme.colors.secondaryText, textAlign: 'right' },
+          ]}
+        >
+          پشتیبانی از نمادهای شیمیایی، پرانتزهای تودرتو، کروشه کمپلکس و آب‌پوش‌ها (مانند CuSO4.5H2O)
         </Text>
       </View>
 
-      {/* Input Field Row */}
+      {/* Scientific Formula Input */}
       <View
         style={[
           styles.inputContainer,
           {
-            backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.05)' : '#F8FAFC',
-            borderColor: result.error && formula.length > 0
-              ? '#DC2626'
-              : theme.colors.scientificGreen,
+            backgroundColor: theme.colors.inputBackground,
+            borderColor,
           },
+          isFocused && !hasError ? theme.shadows.glow : undefined,
         ]}
       >
-        <Ionicons name="flask-outline" size={20} color={theme.colors.scientificGreen} />
+        <Ionicons
+          name="flask-outline"
+          size={19}
+          color={
+            hasError
+              ? theme.colors.semantic.error
+              : isFocused
+              ? theme.colors.accent
+              : theme.colors.mutedText
+          }
+        />
         <TextInput
           style={[
             styles.input,
+            ltrStyle,
             {
               color: theme.colors.primaryText,
+              fontFamily: theme.fontFamily.latinMono,
             },
           ]}
           value={formula}
           onChangeText={handleCalculate}
-          placeholder="مثال: Ca(OH)2 یا Al2(SO4)3"
-          placeholderTextColor={theme.colors.secondaryText}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          placeholder="e.g. Ca(OH)2 or K4[Fe(CN)6]"
+          placeholderTextColor={theme.colors.mutedText}
+          selectionColor={theme.colors.accent}
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel="ورودی فرمول شیمیایی"
         />
-        {formula.length > 0 && (
-          <TouchableOpacity
+        {formula.length > 0 ? (
+          <Pressable
             onPress={() => handleCalculate('')}
             style={styles.clearBtn}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={theme.interactive.hitSlopSm}
+            accessibilityRole="button"
+            accessibilityLabel="پاک کردن فرمول"
           >
-            <Ionicons name="close-circle" size={18} color={theme.colors.secondaryText} />
-          </TouchableOpacity>
-        )}
+            <Ionicons
+              name="close-circle"
+              size={18}
+              color={theme.colors.secondaryText}
+            />
+          </Pressable>
+        ) : null}
       </View>
 
-      {/* Quick Formula Suggestions Carousel */}
+      {/* Sample Formula Chips */}
       <View style={styles.quickSection}>
-        <Text style={[styles.quickLabel, { color: theme.colors.secondaryText }]}>
-          فرمول‌های نمونه پرکاربرد:
+        <Text
+          style={[
+            theme.typography.caption,
+            { color: theme.colors.mutedText, textAlign: 'right' },
+          ]}
+        >
+          نمونه‌های استاندارد:
         </Text>
         <ScrollView
           horizontal
@@ -102,91 +153,164 @@ export const MolarMassCalculatorView: React.FC = () => {
           {QUICK_FORMULAS.map((f) => {
             const active = formula === f;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={f}
-                style={[
-                  styles.quickChip,
-                  active
-                    ? [styles.quickChipActive, { backgroundColor: theme.colors.scientificGreen }]
-                    : {
-                        backgroundColor: theme.isDark
-                          ? 'rgba(255, 255, 255, 0.06)'
-                          : '#F1F5F9',
-                        borderColor: theme.colors.border,
-                      },
-                ]}
-                activeOpacity={0.7}
                 onPress={() => handleCalculate(f)}
+                style={({ pressed }) => [
+                  styles.quickChip,
+                  {
+                    backgroundColor: active
+                      ? theme.colors.accentSoft
+                      : theme.colors.surface,
+                    borderColor: active
+                      ? theme.colors.accent
+                      : theme.colors.border,
+                  },
+                  pressed && { opacity: 0.8 },
+                ]}
               >
                 <Text
                   style={[
                     styles.quickChipText,
-                    { color: active ? '#FFFFFF' : theme.colors.primaryText },
+                    ltrStyle,
+                    {
+                      color: active
+                        ? theme.colors.accent
+                        : theme.colors.primaryText,
+                      fontFamily: theme.fontFamily.latinMono,
+                    },
                   ]}
                 >
                   {f}
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </ScrollView>
       </View>
 
-      {/* Calculation Output */}
+      {/* Error State or Scientific Result */}
       {result.error ? (
         <View
           style={[
             styles.errorBox,
             {
-              backgroundColor: theme.isDark ? 'rgba(220, 38, 38, 0.15)' : '#FEF2F2',
-              borderColor: theme.isDark ? 'rgba(220, 38, 38, 0.4)' : '#FECACA',
+              backgroundColor: theme.colors.semantic.errorSoft,
+              borderColor: `${theme.colors.semantic.error}60`,
             },
           ]}
         >
-          <Ionicons name="alert-circle" size={20} color="#DC2626" />
-          <Text style={[styles.errorText, { color: theme.isDark ? '#FCA5A5' : '#B91C1C' }]}>
+          <Ionicons
+            name="alert-circle-outline"
+            size={20}
+            color={theme.colors.semantic.error}
+          />
+          <Text
+            style={[
+              theme.typography.bodySmall,
+              {
+                color: theme.colors.semantic.error,
+                flex: 1,
+                textAlign: 'right',
+                fontFamily: theme.fontFamily.persianMedium,
+              },
+            ]}
+          >
             {result.error}
           </Text>
         </View>
       ) : (
         <View style={styles.resultBox}>
-          {/* Total Molar Mass Hero Card */}
-          <View
-            style={[
-              styles.totalCard,
-              {
-                backgroundColor: theme.isDark ? 'rgba(38, 125, 104, 0.15)' : '#F0F9F5',
-                borderColor: theme.isDark ? 'rgba(38, 125, 104, 0.35)' : '#D1FAE5',
-              },
-            ]}
+          {/* Total Molar Mass Card */}
+          <Card
+            variant="elevated"
+            accentColor={theme.colors.accent}
+            accentPosition="start"
+            padding="lg"
           >
             <View style={styles.totalHeaderRow}>
-              <View style={styles.totalFormulaPill}>
-                <Text style={styles.totalFormulaText}>{result.formula}</Text>
-              </View>
-              <Text style={[styles.totalLabel, { color: theme.colors.forestGreen }]}>
+              <Text
+                style={[
+                  theme.typography.subtitle,
+                  { color: theme.colors.secondaryText },
+                ]}
+              >
                 جرم مولی کل ترکیب (M)
               </Text>
+              <View
+                style={[
+                  styles.totalFormulaPill,
+                  {
+                    backgroundColor: theme.colors.accentSoft,
+                    borderColor: theme.colors.accentBorder,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.totalFormulaText,
+                    ltrStyle,
+                    {
+                      color: theme.colors.accent,
+                      fontFamily: theme.fontFamily.latinMono,
+                    },
+                  ]}
+                >
+                  {result.formula}
+                </Text>
+              </View>
             </View>
 
             <View style={styles.totalValueContainer}>
-              <Text style={[styles.totalValue, { color: theme.colors.scientificGreen }]}>
-                {toPersianDigits(result.totalMolarMass.toFixed(3))}
+              <Text
+                style={[
+                  theme.typography.scientificValue,
+                  ltrStyle,
+                  styles.totalValue,
+                  { color: theme.colors.primaryText },
+                ]}
+              >
+                {result.totalMolarMass.toFixed(3)}
               </Text>
               <View style={styles.unitBadge}>
-                <Text style={styles.unitBadgeText}>g/mol</Text>
-                <Text style={[styles.unitSubText, { color: theme.colors.secondaryText }]}>
+                <Text
+                  style={[
+                    styles.unitBadgeText,
+                    ltrStyle,
+                    {
+                      color: theme.colors.accent,
+                      fontFamily: theme.fontFamily.latinScientific,
+                    },
+                  ]}
+                >
+                  g/mol
+                </Text>
+                <Text
+                  style={[
+                    theme.typography.caption,
+                    { color: theme.colors.mutedText },
+                  ]}
+                >
                   گرم بر مول
                 </Text>
               </View>
             </View>
-          </View>
+          </Card>
 
-          {/* Element Component Breakdown Table */}
+          {/* Composition Breakdown */}
           <View style={styles.breakdownHeaderRow}>
-            <Ionicons name="pie-chart-outline" size={16} color={theme.colors.forestGreen} />
-            <Text style={[styles.breakdownTitle, { color: theme.colors.primaryText }]}>
-              تفکیک عناصر، تعداد اتم و درصد جرمی:
+            <Ionicons
+              name="pie-chart-outline"
+              size={16}
+              color={theme.colors.accent}
+            />
+            <Text
+              style={[
+                theme.typography.titleMedium,
+                { color: theme.colors.primaryText },
+              ]}
+            >
+              ترکیب عناصر و درصد جرمی
             </Text>
           </View>
 
@@ -199,86 +323,143 @@ export const MolarMassCalculatorView: React.FC = () => {
               },
             ]}
           >
-            {/* Table Header */}
             <View
               style={[
                 styles.tableHeader,
                 {
-                  backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
+                  backgroundColor: theme.colors.surfaceSubtle,
                   borderBottomColor: theme.colors.border,
                 },
               ]}
             >
-              <Text style={[styles.th, { flex: 2, color: theme.colors.secondaryText }]}>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  styles.thStart,
+                  { flex: 2.1, color: theme.colors.secondaryText },
+                ]}
+              >
                 عنصر
               </Text>
-              <Text style={[styles.th, { flex: 1, color: theme.colors.secondaryText }]}>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  styles.th,
+                  { flex: 0.9, color: theme.colors.secondaryText },
+                ]}
+              >
                 تعداد
               </Text>
-              <Text style={[styles.th, { flex: 1.5, color: theme.colors.secondaryText }]}>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  styles.th,
+                  { flex: 1.5, color: theme.colors.secondaryText },
+                ]}
+              >
                 جرم کل (u)
               </Text>
-              <Text style={[styles.th, { flex: 2, color: theme.colors.secondaryText }]}>
+              <Text
+                style={[
+                  theme.typography.caption,
+                  styles.th,
+                  { flex: 1.8, color: theme.colors.secondaryText },
+                ]}
+              >
                 درصد جرمی
               </Text>
             </View>
 
-            {/* Table Rows */}
             {result.components.map((comp, idx) => {
-              const rowBg =
-                idx % 2 === 0
-                  ? theme.isDark
-                    ? 'rgba(255, 255, 255, 0.015)'
-                    : '#FAFAFA'
-                  : 'transparent';
+              const el = elementRepository.getBySymbol(comp.symbol);
+              const catColor = el
+                ? CATEGORY_COLOR_MAP[el.classification.category] ||
+                  theme.colors.accent
+                : theme.colors.accent;
 
               return (
                 <View
                   key={comp.symbol}
                   style={[
                     styles.tr,
-                    {
-                      backgroundColor: rowBg,
-                      borderBottomColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#F1F5F9',
+                    idx < result.components.length - 1 && {
+                      borderBottomColor: theme.colors.separator,
+                      borderBottomWidth: 1,
                     },
                   ]}
                 >
-                  {/* Element Name & Symbol */}
-                  <View style={[styles.tdCol, { flex: 2 }]}>
-                    <View style={styles.symbolBadgeMini}>
-                      <Text style={styles.symbolBadgeMiniText}>{comp.symbol}</Text>
+                  <View style={[styles.tdCol, { flex: 2.1 }]}>
+                    <View
+                      style={[
+                        styles.symbolBadgeMini,
+                        {
+                          backgroundColor: `${catColor}1E`,
+                          borderColor: `${catColor}55`,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.symbolBadgeMiniText,
+                          {
+                            color: catColor,
+                            fontFamily: theme.fontFamily.latinScientific,
+                          },
+                        ]}
+                      >
+                        {comp.symbol}
+                      </Text>
                     </View>
                     <Text
-                      style={[styles.tdNameFa, { color: theme.colors.primaryText }]}
+                      style={[
+                        theme.typography.bodySmall,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.persianSemiBold,
+                          flex: 1,
+                          textAlign: 'right',
+                        },
+                      ]}
                       numberOfLines={1}
                     >
                       {comp.nameFa}
                     </Text>
                   </View>
 
-                  {/* Atom Count */}
-                  <Text style={[styles.td, { flex: 1, color: theme.colors.primaryText }]}>
-                    {toPersianDigits(comp.count)}
+                  <Text
+                    style={[
+                      theme.typography.scientificValue,
+                      styles.td,
+                      { flex: 0.9, color: theme.colors.primaryText },
+                    ]}
+                  >
+                    {comp.count}
                   </Text>
 
-                  {/* Total Mass */}
-                  <Text style={[styles.td, { flex: 1.5, color: theme.colors.primaryText }]}>
-                    {toPersianDigits(comp.totalMass.toFixed(2))}
+                  <Text
+                    style={[
+                      theme.typography.scientificValue,
+                      styles.td,
+                      { flex: 1.5, color: theme.colors.secondaryText },
+                    ]}
+                  >
+                    {comp.totalMass.toFixed(2)}
                   </Text>
 
-                  {/* Percentage + Visual Bar */}
-                  <View style={[styles.tdPercentCol, { flex: 2 }]}>
-                    <Text style={[styles.tdPercent, { color: theme.colors.scientificGreen }]}>
-                      {toPersianDigits(comp.massPercentage.toFixed(1))}٪
+                  <View style={[styles.tdPercentCol, { flex: 1.8 }]}>
+                    <Text
+                      style={[
+                        theme.typography.scientificValue,
+                        styles.tdPercent,
+                        { color: catColor },
+                      ]}
+                    >
+                      {`${comp.massPercentage.toFixed(1)}%`}
                     </Text>
                     <View
                       style={[
                         styles.percentTrack,
-                        {
-                          backgroundColor: theme.isDark
-                            ? 'rgba(255, 255, 255, 0.08)'
-                            : '#E2E8F0',
-                        },
+                        { backgroundColor: theme.colors.surfaceSubtle },
                       ]}
                     >
                       <View
@@ -286,7 +467,7 @@ export const MolarMassCalculatorView: React.FC = () => {
                           styles.percentFill,
                           {
                             width: `${Math.max(comp.massPercentage, 3)}%`,
-                            backgroundColor: theme.colors.scientificGreen,
+                            backgroundColor: catColor,
                           },
                         ]}
                       />
@@ -304,7 +485,7 @@ export const MolarMassCalculatorView: React.FC = () => {
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: 14,
   },
   header: {
     gap: 4,
@@ -312,65 +493,41 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-  },
-  title: {
-    fontSize: 14.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  subtitle: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Regular',
-    lineHeight: 18,
+    gap: 7,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1.25,
     paddingHorizontal: 12,
     gap: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 3,
-    elevation: 1,
+    minHeight: 50,
   },
   input: {
     flex: 1,
-    height: 46,
-    fontFamily: 'System',
+    height: 48,
     fontSize: 16,
-    fontWeight: 'bold',
-    direction: 'ltr',
-    textAlign: 'left',
+    fontWeight: '700',
   },
   clearBtn: {
     padding: 4,
   },
   quickSection: {
-    gap: 6,
-  },
-  quickLabel: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Medium',
+    gap: 8,
   },
   quickScroll: {
     gap: 6,
-    paddingVertical: 2,
+    direction: 'ltr',
   },
   quickChip: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
   },
-  quickChipActive: {
-    borderColor: 'transparent',
-  },
   quickChipText: {
     fontSize: 12,
-    fontFamily: 'System',
     fontWeight: '700',
   },
   errorBox: {
@@ -381,80 +538,47 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  errorText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: 'Vazirmatn-Medium',
-    lineHeight: 18,
-  },
   resultBox: {
-    gap: 12,
-    marginTop: 4,
-  },
-  totalCard: {
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1.5,
-    gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
+    gap: 14,
   },
   totalHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 10,
   },
   totalFormulaPill: {
-    backgroundColor: 'rgba(38, 125, 104, 0.15)',
     paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
   },
   totalFormulaText: {
     fontSize: 13,
-    fontWeight: 'bold',
-    fontFamily: 'System',
-    color: '#267D68',
-  },
-  totalLabel: {
-    fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
+    fontWeight: '700',
   },
   totalValueContainer: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
+    direction: 'ltr',
   },
   totalValue: {
-    fontSize: 30,
-    fontFamily: 'Vazirmatn-Bold',
-    letterSpacing: 0.5,
+    fontSize: 32,
+    lineHeight: 38,
+    fontWeight: '700',
   },
   unitBadge: {
     alignItems: 'flex-end',
   },
   unitBadgeText: {
     fontSize: 13,
-    fontFamily: 'System',
     fontWeight: '700',
-    color: '#267D68',
-  },
-  unitSubText: {
-    fontSize: 10,
-    fontFamily: 'Vazirmatn-Regular',
   },
   breakdownHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
-  },
-  breakdownTitle: {
-    fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
+    gap: 7,
   },
   table: {
     borderWidth: 1,
@@ -464,48 +588,40 @@ const styles = StyleSheet.create({
   tableHeader: {
     flexDirection: 'row',
     paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
   },
+  thStart: {
+    textAlign: 'right',
+  },
   th: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Bold',
     textAlign: 'center',
   },
   tr: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
+    paddingHorizontal: 10,
   },
   tdCol: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 7,
   },
   symbolBadgeMini: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
-    backgroundColor: 'rgba(38, 125, 104, 0.12)',
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   symbolBadgeMiniText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    fontFamily: 'System',
-    color: '#267D68',
-  },
-  tdNameFa: {
     fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
-    flex: 1,
+    fontWeight: '700',
   },
   td: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Medium',
+    fontSize: 12,
     textAlign: 'center',
   },
   tdPercentCol: {
@@ -515,7 +631,7 @@ const styles = StyleSheet.create({
   },
   tdPercent: {
     fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
+    fontWeight: '700',
   },
   percentTrack: {
     width: '100%',

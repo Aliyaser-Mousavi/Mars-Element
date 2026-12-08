@@ -104,7 +104,12 @@ export function searchAndFilterElements(
   const allElements = elementRepository.getAllElements();
   const trimmed = query.trim();
   const normalizedQuery = normalizePersian(trimmed);
-  const parsedNumber = parseInt(trimmed.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))), 10);
+  const asciiDigitsQuery = trimmed.replace(/[۰-۹]/g, (d) =>
+    String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+  );
+  const parsedNumber = /^\d+$/.test(asciiDigitsQuery)
+    ? parseInt(asciiDigitsQuery, 10)
+    : NaN;
 
   const results: MatchDetails[] = [];
 

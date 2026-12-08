@@ -1,22 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CATEGORY_COLOR_MAP } from '../../constants/colors';
-import { ELEMENT_CATEGORIES } from '../../constants/element-categories';
-import { useTheme } from '../../theme';
-import { ChemicalElement } from '../../types/element';
-import { formatAtomicMass } from '../../utils/format';
-import { toPersianDigits } from '../../utils/rtl';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CATEGORY_COLOR_MAP } from '@/constants/colors';
+import { ELEMENT_CATEGORIES } from '@/constants/element-categories';
+import { useTheme } from '@/theme';
+import { ChemicalElement } from '@/types/element';
+import { formatAtomicMass } from '@/utils/format';
+import { ltrStyle, toPersianDigits } from '@/utils/rtl';
 
 interface ComparisonTableProps {
   elements: ChemicalElement[];
+  onPressElement?: (atomicNumber: number) => void;
 }
 
 interface MetricRowDef {
   id: string;
   labelFa: string;
   unitFa?: string;
-  isMono?: boolean;
+  isScientificLtr?: boolean;
   getValue: (el: ChemicalElement) => string;
 }
 
@@ -27,26 +28,31 @@ const STATE_FA: Record<string, string> = {
   unknown: 'نامشخص',
 };
 
+const UNAVAILABLE_LABEL = 'نامشخص';
+
 const COMPARISON_METRICS: MetricRowDef[] = [
   {
     id: 'atomic-number',
     labelFa: 'عدد اتمی (Z)',
-    getValue: (el) => toPersianDigits(el.identity.atomicNumber),
+    isScientificLtr: true,
+    getValue: (el) => String(el.identity.atomicNumber),
   },
   {
     id: 'atomic-mass',
     labelFa: 'جرم اتمی',
     unitFa: 'u',
+    isScientificLtr: true,
     getValue: (el) =>
       el.physicalProperties.atomicMass.value !== null
-        ? formatAtomicMass(el.physicalProperties.atomicMass.value, 2)
-        : 'نامشخص',
+        ? formatAtomicMass(el.physicalProperties.atomicMass.value, 3)
+        : UNAVAILABLE_LABEL,
   },
   {
     id: 'category',
     labelFa: 'خانواده شیمیایی',
     getValue: (el) =>
-      ELEMENT_CATEGORIES[el.classification.category]?.nameFa ?? el.classification.category,
+      ELEMENT_CATEGORIES[el.classification.category]?.nameFa ??
+      el.classification.category,
   },
   {
     id: 'coordinates',
@@ -60,76 +66,87 @@ const COMPARISON_METRICS: MetricRowDef[] = [
   },
   {
     id: 'standard-state',
-    labelFa: 'حالت فیزیکی',
-    getValue: (el) => STATE_FA[el.classification.standardState] || 'نامشخص',
+    labelFa: 'حالت استاندارد',
+    getValue: (el) =>
+      STATE_FA[el.classification.standardState] || UNAVAILABLE_LABEL,
   },
   {
     id: 'electron-config',
     labelFa: 'آرایش الکترونی',
-    isMono: true,
-    getValue: (el) => el.atomicStructure.abbreviatedConfiguration || '-',
+    isScientificLtr: true,
+    getValue: (el) => el.atomicStructure.abbreviatedConfiguration || '—',
   },
   {
     id: 'electron-shells',
     labelFa: 'توزیع لایه‌ای',
-    getValue: (el) => el.atomicStructure.electronShells.map(toPersianDigits).join(' - '),
+    isScientificLtr: true,
+    getValue: (el) => el.atomicStructure.electronShells.join(' · '),
   },
   {
     id: 'atomic-radius',
     labelFa: 'شعاع اتمی تجربی',
     unitFa: 'pm',
+    isScientificLtr: true,
     getValue: (el) =>
       el.physicalProperties.atomicRadius.value !== null
-        ? toPersianDigits(el.physicalProperties.atomicRadius.value)
-        : 'نامشخص',
+        ? String(el.physicalProperties.atomicRadius.value)
+        : UNAVAILABLE_LABEL,
   },
   {
     id: 'electronegativity',
     labelFa: 'الکترونگاتیوی پاولینگ',
+    isScientificLtr: true,
     getValue: (el) =>
       el.chemicalProperties.electronegativityPauling.value !== null
-        ? toPersianDigits(el.chemicalProperties.electronegativityPauling.value)
-        : 'نامشخص',
+        ? String(el.chemicalProperties.electronegativityPauling.value)
+        : UNAVAILABLE_LABEL,
   },
   {
     id: 'first-ionization',
     labelFa: 'انرژی نخستین یونش',
     unitFa: 'kJ/mol',
+    isScientificLtr: true,
     getValue: (el) =>
       el.chemicalProperties.firstIonizationEnergy.value !== null
-        ? toPersianDigits(el.chemicalProperties.firstIonizationEnergy.value)
-        : 'نامشخص',
+        ? String(el.chemicalProperties.firstIonizationEnergy.value)
+        : UNAVAILABLE_LABEL,
   },
   {
     id: 'density',
     labelFa: 'چگالی استاندارد',
     unitFa: 'g/cm³',
+    isScientificLtr: true,
     getValue: (el) =>
       el.physicalProperties.density.value !== null
-        ? toPersianDigits(el.physicalProperties.density.value)
-        : 'نامشخص',
+        ? String(el.physicalProperties.density.value)
+        : UNAVAILABLE_LABEL,
   },
   {
     id: 'melting-point',
     labelFa: 'نقطه ذوب',
     unitFa: 'K',
+    isScientificLtr: true,
     getValue: (el) =>
       el.thermalProperties.meltingPointKelvin.value !== null
-        ? toPersianDigits(el.thermalProperties.meltingPointKelvin.value)
-        : 'نامشخص',
+        ? String(el.thermalProperties.meltingPointKelvin.value)
+        : UNAVAILABLE_LABEL,
   },
   {
     id: 'boiling-point',
     labelFa: 'نقطه جوش',
     unitFa: 'K',
+    isScientificLtr: true,
     getValue: (el) =>
       el.thermalProperties.boilingPointKelvin.value !== null
-        ? toPersianDigits(el.thermalProperties.boilingPointKelvin.value)
-        : 'نامشخص',
+        ? String(el.thermalProperties.boilingPointKelvin.value)
+        : UNAVAILABLE_LABEL,
   },
 ];
 
-export const ComparisonTable: React.FC<ComparisonTableProps> = ({ elements }) => {
+export const ComparisonTable: React.FC<ComparisonTableProps> = ({
+  elements,
+  onPressElement,
+}) => {
   const theme = useTheme();
 
   if (elements.length === 0) return null;
@@ -150,60 +167,110 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ elements }) =>
             },
           ]}
         >
-          {/* Header Row: Column Titles & Element Tiles */}
+          {/* Header Row: Metric Title & Compared Element Mini-Cards */}
           <View
             style={[
               styles.headerRow,
               {
-                backgroundColor: theme.isDark ? 'rgba(255, 255, 255, 0.04)' : '#F8FAFC',
-                borderBottomColor: theme.colors.border,
+                backgroundColor: theme.colors.surfaceElevated,
+                borderBottomColor: theme.colors.borderStrong,
               },
             ]}
           >
-            {/* Metric Column Header */}
-            <View style={[styles.metricLabelCol, { borderLeftColor: theme.colors.border }]}>
+            <View
+              style={[
+                styles.metricLabelCol,
+                { borderEndColor: theme.colors.borderSubtle },
+              ]}
+            >
               <View style={styles.headerLabelWrap}>
-                <Ionicons name="flask-outline" size={16} color={theme.colors.scientificGreen} />
-                <Text style={[styles.headerTitleLabel, { color: theme.colors.primaryText }]}>
-                  ویژگی‌های علمی
+                <Ionicons
+                  name="flask-outline"
+                  size={15}
+                  color={theme.colors.accent}
+                />
+                <Text
+                  style={[
+                    styles.headerTitleLabel,
+                    {
+                      color: theme.colors.primaryText,
+                      fontFamily: theme.fontFamily.persianBold,
+                    },
+                  ]}
+                >
+                  شاخص علمی
                 </Text>
               </View>
-              <Text style={[styles.headerSubLabel, { color: theme.colors.secondaryText }]}>
-                {toPersianDigits(elements.length)} عنصر
+              <Text
+                style={[
+                  theme.typography.caption,
+                  { color: theme.colors.secondaryText, marginTop: 2 },
+                ]}
+              >
+                مقایسه {toPersianDigits(elements.length)} عنصر
               </Text>
             </View>
 
-            {/* Compared Elements Headers */}
             {elements.map((el) => {
               const catColor =
-                CATEGORY_COLOR_MAP[el.classification.category] || theme.colors.scientificGreen;
+                CATEGORY_COLOR_MAP[el.classification.category] ||
+                theme.colors.accent;
               return (
                 <View
                   key={`head-${el.identity.atomicNumber}`}
-                  style={[styles.elementCol, { borderLeftColor: theme.colors.border }]}
+                  style={[
+                    styles.elementCol,
+                    { borderEndColor: theme.colors.borderSubtle },
+                  ]}
                 >
-                  <View
-                    style={[
+                  <Pressable
+                    disabled={!onPressElement}
+                    onPress={() => onPressElement?.(el.identity.atomicNumber)}
+                    accessibilityRole={onPressElement ? 'button' : 'none'}
+                    accessibilityLabel={`مشاهده ${el.identity.nameFa}`}
+                    style={({ pressed }) => [
                       styles.elementMiniCard,
                       {
-                        borderColor: `${catColor}70`,
-                        backgroundColor: `${catColor}14`,
+                        borderColor: `${catColor}66`,
+                        backgroundColor: `${catColor}18`,
                       },
+                      pressed && onPressElement ? { opacity: 0.8 } : null,
                     ]}
                   >
-                    <Text style={[styles.atomicNumber, { color: catColor }]}>
-                      {toPersianDigits(el.identity.atomicNumber)}
+                    <Text
+                      style={[
+                        styles.atomicNumber,
+                        theme.typography.atomicNumber,
+                        { color: catColor },
+                      ]}
+                    >
+                      {el.identity.atomicNumber}
                     </Text>
-                    <Text style={[styles.symbolText, { color: theme.colors.primaryText }]}>
+                    <Text
+                      style={[
+                        styles.symbolText,
+                        ltrStyle,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.latinScientific,
+                        },
+                      ]}
+                    >
                       {el.identity.symbol}
                     </Text>
                     <Text
-                      style={[styles.nameFaText, { color: theme.colors.primaryText }]}
+                      style={[
+                        styles.nameFaText,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.persianBold,
+                        },
+                      ]}
                       numberOfLines={1}
                     >
                       {el.identity.nameFa}
                     </Text>
-                  </View>
+                  </Pressable>
                 </View>
               );
             })}
@@ -212,18 +279,13 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ elements }) =>
           {/* Data Metric Rows */}
           {COMPARISON_METRICS.map((metric, rowIdx) => {
             const values = elements.map((e) => metric.getValue(e));
-            // Highlight differences if more than 1 element and values differ
-            const isDifferent = elements.length > 1 && new Set(values).size > 1;
+            const isDifferent =
+              elements.length > 1 && new Set(values).size > 1;
 
             let rowBg =
-              rowIdx % 2 === 0
-                ? theme.isDark
-                  ? 'rgba(255, 255, 255, 0.015)'
-                  : '#FAFCFB'
-                : 'transparent';
-
+              rowIdx % 2 === 0 ? theme.colors.surfaceSubtle : 'transparent';
             if (isDifferent) {
-              rowBg = theme.isDark ? 'rgba(217, 119, 6, 0.08)' : '#FEFDF5';
+              rowBg = theme.colors.semantic.warningSoft;
             }
 
             return (
@@ -233,58 +295,114 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ elements }) =>
                   styles.dataRow,
                   {
                     backgroundColor: rowBg,
-                    borderBottomColor: theme.isDark ? 'rgba(255, 255, 255, 0.06)' : '#F1F5F9',
+                    borderBottomColor: theme.colors.borderSubtle,
                   },
                 ]}
               >
-                {/* Metric Label Column */}
-                <View style={[styles.metricLabelCol, { borderLeftColor: theme.colors.border }]}>
+                <View
+                  style={[
+                    styles.metricLabelCol,
+                    { borderEndColor: theme.colors.borderSubtle },
+                  ]}
+                >
                   <View style={styles.metricNameRow}>
-                    <Text style={[styles.rowLabelText, { color: theme.colors.primaryText }]}>
+                    <Text
+                      style={[
+                        styles.rowLabelText,
+                        {
+                          color: theme.colors.primaryText,
+                          fontFamily: theme.fontFamily.persianMedium,
+                        },
+                      ]}
+                    >
                       {metric.labelFa}
                     </Text>
                     {isDifferent && (
-                      <View style={styles.diffIndicatorDot} />
+                      <View
+                        style={[
+                          styles.diffIndicatorDot,
+                          { backgroundColor: theme.colors.semantic.warning },
+                        ]}
+                      />
                     )}
                   </View>
                   {metric.unitFa && (
-                    <Text style={[styles.unitText, { color: theme.colors.secondaryText }]}>
+                    <Text
+                      style={[
+                        styles.unitText,
+                        ltrStyle,
+                        {
+                          color: theme.colors.mutedText,
+                          fontFamily: theme.fontFamily.latinMono,
+                        },
+                      ]}
+                    >
                       ({metric.unitFa})
                     </Text>
                   )}
                 </View>
 
-                {/* Values for each compared element */}
-                {values.map((val, colIdx) => (
-                  <View
-                    key={`val-${metric.id}-${colIdx}`}
-                    style={[styles.elementCol, { borderLeftColor: theme.colors.border }]}
-                  >
-                    <Text
+                {values.map((val, colIdx) => {
+                  const unavailable = val === UNAVAILABLE_LABEL;
+                  return (
+                    <View
+                      key={`val-${metric.id}-${colIdx}`}
                       style={[
-                        styles.cellValueText,
-                        { color: theme.colors.primaryText },
-                        val === 'نامشخص' && [styles.cellUnavailable, { color: theme.colors.secondaryText }],
-                        metric.isMono && styles.monoText,
+                        styles.elementCol,
+                        { borderEndColor: theme.colors.borderSubtle },
                       ]}
-                      numberOfLines={2}
                     >
-                      {val}
-                    </Text>
-                  </View>
-                ))}
+                      <Text
+                        style={[
+                          styles.cellValueText,
+                          metric.isScientificLtr && !unavailable && ltrStyle,
+                          {
+                            color: unavailable
+                              ? theme.colors.mutedText
+                              : isDifferent
+                              ? theme.colors.primaryText
+                              : theme.colors.secondaryText,
+                            fontFamily:
+                              metric.isScientificLtr && !unavailable
+                                ? theme.fontFamily.latinMono
+                                : unavailable
+                                ? theme.fontFamily.persianRegular
+                                : theme.fontFamily.persianSemiBold,
+                            fontVariant:
+                              metric.isScientificLtr && !unavailable
+                                ? ['tabular-nums']
+                                : undefined,
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {val}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             );
           })}
         </View>
       </ScrollView>
 
-      {/* Legend / Difference Highlight Note */}
+      {/* Legend Note */}
       {elements.length > 1 && (
         <View style={styles.legendRow}>
-          <View style={styles.diffIndicatorDot} />
-          <Text style={[styles.legendText, { color: theme.colors.secondaryText }]}>
-            سطرهای دارای نشانگر نارنجی مقادیر متفاوت دارند
+          <View
+            style={[
+              styles.diffIndicatorDot,
+              { backgroundColor: theme.colors.semantic.warning },
+            ]}
+          />
+          <Text
+            style={[
+              theme.typography.caption,
+              { color: theme.colors.secondaryText },
+            ]}
+          >
+            ردیف‌های دارای نشانگر کهربایی بین عناصر منتخب تفاوت دارند
           </Text>
         </View>
       )}
@@ -294,34 +412,29 @@ export const ComparisonTable: React.FC<ComparisonTableProps> = ({ elements }) =>
 
 const styles = StyleSheet.create({
   container: {
-    marginVertical: 6,
-    gap: 8,
+    marginVertical: 4,
+    gap: 10,
   },
   scrollContent: {
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   table: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
-    minWidth: 340,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
+    minWidth: 344,
   },
   headerRow: {
     flexDirection: 'row',
-    borderBottomWidth: 1.5,
+    borderBottomWidth: 1,
     paddingVertical: 12,
     alignItems: 'center',
   },
   metricLabelCol: {
-    width: 135,
+    width: 138,
     paddingHorizontal: 12,
     justifyContent: 'center',
-    borderLeftWidth: 1,
+    borderEndWidth: 1,
   },
   headerLabelWrap: {
     flexDirection: 'row',
@@ -330,25 +443,19 @@ const styles = StyleSheet.create({
   },
   headerTitleLabel: {
     fontSize: 12.5,
-    fontFamily: 'Vazirmatn-Bold',
-  },
-  headerSubLabel: {
-    fontSize: 10.5,
-    fontFamily: 'Vazirmatn-Regular',
-    marginTop: 2,
   },
   elementCol: {
-    width: 115,
+    width: 118,
     paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    borderLeftWidth: 1,
+    borderEndWidth: 1,
   },
   elementMiniCard: {
     width: 98,
     height: 82,
     borderRadius: 12,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 6,
@@ -357,18 +464,16 @@ const styles = StyleSheet.create({
   atomicNumber: {
     position: 'absolute',
     top: 5,
-    left: 8,
+    start: 7,
     fontSize: 10,
-    fontFamily: 'Vazirmatn-Bold',
   },
   symbolText: {
-    fontSize: 24,
-    fontFamily: 'System',
-    fontWeight: 'bold',
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 6,
   },
   nameFaText: {
     fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
     marginTop: 2,
   },
   dataRow: {
@@ -376,53 +481,37 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     paddingVertical: 10,
     alignItems: 'center',
-    minHeight: 44,
+    minHeight: 46,
   },
   metricNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 4,
+    gap: 6,
   },
   rowLabelText: {
-    fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Medium',
+    fontSize: 12,
     flex: 1,
   },
   diffIndicatorDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#D97706',
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   unitText: {
     fontSize: 10,
-    fontFamily: 'System',
     marginTop: 2,
+    textAlign: 'right',
   },
   cellValueText: {
     fontSize: 11.5,
-    fontFamily: 'Vazirmatn-Bold',
     textAlign: 'center',
-    lineHeight: 18,
-  },
-  cellUnavailable: {
-    fontFamily: 'Vazirmatn-Regular',
-    opacity: 0.7,
-  },
-  monoText: {
-    fontFamily: 'System',
-    fontSize: 10.5,
-    direction: 'ltr',
+    lineHeight: 17,
   },
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     paddingHorizontal: 4,
-  },
-  legendText: {
-    fontSize: 11,
-    fontFamily: 'Vazirmatn-Regular',
   },
 });
